@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/resizable';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import type { EngineSnapshot } from '../../shared/types';
 import type { SessionBundle } from '../data/types';
 import { SourcePane } from '../components/session/SourcePane';
 import { StudyPane } from '../components/session/StudyPane';
@@ -32,6 +33,8 @@ export interface SessionViewProps {
   /** Tab to show when the view opens or when the shell deep-links to a tab. */
   initialTab?: SessionTab;
   layout: 'split' | 'source' | 'study';
+  /** Live background engine snapshot so side-panel / regenerate activity stays in sync. */
+  engineSnapshot?: EngineSnapshot | null;
   onRetry?: () => void;
   /** Re-reads the active session bundle (e.g. after changing transcript mode or regenerating a note). */
   onReloadBundle?: () => void;
@@ -180,6 +183,7 @@ export function SessionView({
   error,
   initialTab,
   layout,
+  engineSnapshot = null,
   onRetry,
   onReloadBundle,
 }: SessionViewProps) {
@@ -302,6 +306,7 @@ export function SessionView({
           activeTab={activeTab}
           onTabChange={setActiveTab}
           focusNotesSignal={focusNotesSignal}
+          engineSnapshot={engineSnapshot}
           onReloadBundle={onReloadBundle}
         />
       }

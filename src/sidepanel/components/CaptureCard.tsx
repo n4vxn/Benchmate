@@ -88,7 +88,8 @@ export function CaptureCard({
   const info = getCardVideoInfo(mode, rt, tab, capturable, youTubeTab);
   const otherLive = mode === 'other-live' && rt !== null;
   const otherTitle = rt?.video?.title.trim() || 'Active lecture';
-  const channelLabel = info.channel.trim();
+  const rawChannel = info.channel.trim();
+  const channelLabel = /^unknown channel$/i.test(rawChannel) ? '' : rawChannel;
 
   /* Video time positioned cleanly at top-left. */
   const hasDuration =

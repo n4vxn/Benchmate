@@ -168,7 +168,7 @@ ${trimmedNotes}`;
         headers: bearerJsonHeaders(this.config.apiKey),
         body: JSON.stringify({
           model: SARVAM_NOTE_MODEL,
-          reasoning_effort: 'low',
+          reasoning_effort: 'none',
           temperature: 0.5,
           max_tokens: 4096,
           messages: [

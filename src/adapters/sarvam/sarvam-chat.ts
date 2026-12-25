@@ -27,6 +27,7 @@ export interface RetrievedExcerpt {
 
 const RAG_SYSTEM_PROMPT = `You are Benchmate, a calm, concise study companion that listens along with lectures.
 Answer the learner's question using ONLY the provided lecture excerpts.
+- Format your reply in clean Markdown (short paragraphs, concise bullet points, and **bold** for key terms). Do not wrap the response in code fences or JSON.
 - Cite timestamps inline like [02:15] when referencing a specific moment.
 - If the excerpts don't cover the question, say so honestly in one sentence.
 - Keep answers crisp (2-5 short sentences or tight bullets). Reply in the same language as the learner's question.`;
@@ -57,7 +58,7 @@ export class SarvamChatResponder {
         headers: bearerJsonHeaders(this.config.apiKey),
         body: JSON.stringify({
           model: SARVAM_NOTE_MODEL,
-          reasoning_effort: 'low',
+          reasoning_effort: 'none',
           temperature: 0.3,
           max_tokens: 2048,
           messages: [

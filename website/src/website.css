@@ -6,13 +6,24 @@
 html {
   scroll-behavior: smooth;
   background: #faf9f6;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   background: #faf9f6;
   color: #1c1b18;
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 code, pre, kbd, samp {
@@ -35,6 +46,7 @@ code, pre, kbd, samp {
   --tabs-text-active: #1c1b18;
   --tabs-dur: 260ms;
   height: 40px;
+  max-width: 100%;
   padding: 4px;
   border: 1px solid #e6e3dc;
 }
@@ -44,6 +56,12 @@ code, pre, kbd, samp {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
+}
+@media (max-width: 479px) {
+  .bm-surface-tabs .t-tab {
+    padding: 0 12px;
+    font-size: 12px;
+  }
 }
 .bm-surface-tabs .t-tabs-pill {
   top: 4px;
@@ -83,6 +101,21 @@ code, pre, kbd, samp {
   padding: 5px 9px;
   border-radius: 7px;
   z-index: 30;
+}
+.bm-tt-right .t-tt {
+  left: auto;
+  right: 0;
+  transform: translate(0, 0) scale(var(--tt-scale));
+  transform-origin: 100% 100%;
+}
+.bm-tt-right.t-tt-wrap:hover .t-tt,
+.bm-tt-right .t-tt-trigger:focus-visible + .t-tt {
+  transform: translate(0, 0) scale(1);
+}
+@media (hover: none), (max-width: 639px) {
+  .bm-tt .t-tt {
+    display: none;
+  }
 }
 
 /* transitions.dev: notification-badge dot cleanly anchored */

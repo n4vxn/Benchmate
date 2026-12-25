@@ -7,6 +7,7 @@ import {
   ShareNetwork,
 } from '@phosphor-icons/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { EngineSnapshot } from '../../../shared/types';
 import type { SessionBundle } from '../../data/types';
 import type { SessionTab } from './types';
 import { NotesTab } from './NotesTab';
@@ -22,6 +23,8 @@ export interface StudyPaneProps {
   onTabChange: (tab: SessionTab) => void;
   /** Incremented by "Edit in notes"; forwarded to NotesTab to focus its textarea. */
   focusNotesSignal: number;
+  /** Live engine snapshot for real-time regeneration & side-panel sync. */
+  engineSnapshot?: EngineSnapshot | null;
   /** Re-reads the active session bundle after a note mutation. */
   onReloadBundle?: () => void;
 }
@@ -61,6 +64,7 @@ export function StudyPane({
   activeTab,
   onTabChange,
   focusNotesSignal,
+  engineSnapshot = null,
   onReloadBundle,
 }: StudyPaneProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -172,6 +176,7 @@ export function StudyPane({
           <NotesTab
             bundle={bundle}
             focusNotesSignal={focusNotesSignal}
+            engineSnapshot={engineSnapshot}
             onReloadBundle={onReloadBundle}
             onAskInChat={handleExplainSelection}
           />

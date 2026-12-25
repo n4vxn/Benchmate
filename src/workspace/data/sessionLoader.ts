@@ -13,6 +13,7 @@ import type {
   MomentDecision,
   TranscriptSegment,
 } from '../../adapters';
+import { unwrapRawNoteJson } from '../../adapters/sarvam/sarvam-note-synthesizer';
 import { formatTimestamp } from '../../shared/format';
 import { normalizeConcepts } from '../../shared/graph';
 import { quizCardId } from '../../shared/ids';
@@ -96,7 +97,7 @@ function makeSection(index: number, title: string, bodyLines: readonly string[])
  * leading H1); empty input yields `[]`.
  */
 export function parseNoteSections(markdown: string): NoteSection[] {
-  const source = normalizeNewlines(markdown ?? '');
+  const source = normalizeNewlines(unwrapRawNoteJson(markdown ?? ''));
   if (source.trim() === '') return [];
 
   const lines = source.split('\n');
@@ -467,9 +468,13 @@ export async function loadSessionBundle(sessionId: string): Promise<SessionBundl
     vision: null,
   }));
 
-  // Only a saved note is shown; otherwise the UI shows an explicit empty state.
+  // Only a saved note is shown; unwrap any legacy raw-JSON note so summary,
+  // sections, and key takeaways all parse cleanly as Markdown.
   const savedNote = latestNote ?? null;
-  const note: NoteContent | null = savedNote ? noteFromRecord(savedNote, session.title) : null;
+  const rawNote: NoteContent | null = savedNote ? noteFromRecord(savedNote, session.title) : null;
+  const note: NoteContent | null = rawNote
+    ? { ...rawNote, markdown: unwrapRawNoteJson(rawNote.markdown) }
+    : null;
 
   const sections = note ? parseNoteSections(note.markdown) : [];
   const summaryMarkdown = buildConciseSummary(sections);

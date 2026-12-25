@@ -168,14 +168,6 @@ export function SourcePane({
   const keptCount = transcript.reduce((total, entry) => total + (entry.kept ? 1 : 0), 0);
   const skippedCount = transcript.length - keptCount;
 
-  const noteChip = bundle.isPreviewNote
-    ? 'Preview note'
-    : bundle.note
-      ? bundle.note.version != null
-        ? `v${bundle.note.version}`
-        : 'Saved note'
-      : null;
-
   return (
     <section className="session-pane session-source" aria-label="Source video and transcript">
       <div className="session-source__inner">
@@ -283,12 +275,12 @@ export function SourcePane({
               </Badge>
             ) : null}
 
-            {chapters.length === 0 ? (
+            {chapters.length === 0 && playlist ? (
               <Badge
                 variant="outline"
                 className={`${pillBaseClass} border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)]`}
               >
-                {playlist ? 'Full video · no chapters' : 'Standalone video'}
+                Full video · no chapters
               </Badge>
             ) : null}
 
@@ -314,14 +306,6 @@ export function SourcePane({
               </Badge>
             ) : null}
 
-            {noteChip ? (
-              <Badge
-                variant={bundle.isPreviewNote ? 'warning' : 'success'}
-                className={`${pillBaseClass} font-medium`}
-              >
-                {noteChip}
-              </Badge>
-            ) : null}
           </div>
 
           <div className="session-source__controls">

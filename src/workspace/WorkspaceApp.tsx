@@ -456,6 +456,7 @@ export function WorkspaceApp() {
           error={bundleError}
           initialTab={route.tab ?? 'notes'}
           layout={sessionLayout}
+          engineSnapshot={engineSnapshot}
           onRetry={() => void reloadBundle()}
           onReloadBundle={reloadBundle}
         />

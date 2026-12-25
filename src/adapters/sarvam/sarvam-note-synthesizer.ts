@@ -8,6 +8,7 @@
  * prose becomes `contentMarkdown` with no fabricated structured fields.
  */
 
+import { formatTimestamp } from '../../shared/format';
 import { deriveConceptsFromMarkdown, normalizeConcepts } from '../../shared/graph';
 import type {
   PlaylistRecord,
@@ -52,21 +53,180 @@ export const MAX_NOTE_MOMENT_CHARS = 600;
 export const MAX_NOTE_SLIDE_TEXT_CHARS = 700;
 
 export const SARVAM_SYSTEM_PROMPT = [
-  'You are an expert study-notes writer who turns lecture transcripts, kept moments and on-screen slide extractions into clear, well-structured Markdown study notes.',
+  'You are Benchmate, an expert study-notes writer who turns video and lecture transcripts into clean, scannable Markdown study notes.',
   '',
-  'Write all prose in the language identified by payload.session.noteLanguage (a BCP-47 language code such as "en-IN" or "hi-IN"; default to "en-IN" when it is missing or empty).',
+  'Write ALL prose, bullets, questions, and answers in the target language specified by the user message (for example: en-IN = English, hi-IN = Hindi, ml-IN = Malayalam, ta-IN = Tamil, bn-IN = Bengali, etc.). Keep the exact English section headings below (## Overview, ## Key Takeaways, ## Timeline, ## Review Questions, ## Concepts, ## Flashcards) so the app can parse and format them reliably.',
   '',
   'Rules:',
-  '- Preserve the timestamps present in the transcript and kept moments; never invent timestamps, facts, examples, numbers or quotes that are not supported by the provided transcript, kept moments, slides or frames.',
-  '- Keep code snippets, formulas and equations verbatim; do not paraphrase or translate them.',
-  '- Use only the supplied data. Skipped filler/ad moments were intentionally excluded; do not reconstruct them.',
-  '- contentMarkdown must start with an H1 title and contain these H2 sections in order: Overview, Key Takeaways, Timeline, Visual Snapshots, Review Questions, Session Stats.',
-  '- Include 3 to 5 reviewQuestions grounded in the material.',
-  '- Include "concepts": 6 to 12 short lowercase topic tags (single topics, no sentences, no numbering) extracted from the material.',
-  '- Include "quiz": 3 to 5 active-recall items matching the reviewQuestions, each with a concise grounded answer (no invented facts) and its timestampSec or null.',
-  '- Reply with ONLY one strict JSON object (no prose, no Markdown, no code fences) with exactly this shape:',
-  '{"title": string, "contentMarkdown": string, "timelineEntries": [{"startTime": number, "endTime": number, "takeaway": string, "frameId": string|null}], "reviewQuestions": [{"question": string, "timestamp": number|null}], "concepts": [string], "quiz": [{"question": string, "answer": string, "timestampSec": number|null}]}',
+  '- Use ONLY the supplied transcript. Never invent facts, dates, quotes, examples, UUIDs, frame IDs, or raw decimal seconds.',
+  '- Keep code snippets, formulas, equations, and proper nouns intact.',
+  '- Format every timestamp as [MM:SS] (or [H:MM:SS] for lectures over an hour).',
+  '- Output STRICTLY pure Markdown. Do NOT output JSON, and do NOT wrap the response in triple backticks.',
+  '',
+  'Follow this exact Markdown structure:',
+  '',
+  '# <Clear lecture title>',
+  '',
+  '## Overview',
+  '2 to 4 crisp sentences summarizing what the lecture covers and the main idea. Plain paragraph, no bullets.',
+  '',
+  '## Key Takeaways',
+  '- **Key concept:** Short, concrete takeaway grounded in the lecture.',
+  '- Write 4 to 7 tight bullets.',
+  '',
+  '## Timeline',
+  '- **[MM:SS]** One concise sentence explaining what is covered at this moment.',
+  '- Continue chronologically using only timestamps present in the transcript.',
+  '',
+  '## Review Questions',
+  '1. Short active-recall question grounded in the lecture?',
+  '- Write 3 to 5 numbered questions.',
+  '',
+  '## Concepts',
+  '- lowercase topic tag',
+  '- List 5 to 10 short topic tags (1 to 3 words each, no sentences).',
+  '',
+  '## Flashcards',
+  '- Q: <Recall question> | A: <Concise 1 to 2 sentence grounded answer> | T: <MM:SS>',
+  '- Write 3 to 5 flashcards covering the core ideas.',
 ].join('\n');
+
+/** Formats the user message cleanly with readable MM:SS timestamps for Markdown generation. */
+function buildMarkdownNoteUserMessage(input: NoteSynthesizerInput, noteLanguage: string): string {
+  const metadata = (input.metadata ?? {}) as VideoMetadata;
+  const session = (input.session ?? {}) as SessionRecord;
+  const playlist = (input.playlist ?? null) as PlaylistRecord | null;
+  const rawTranscript: TranscriptSegment[] = Array.isArray(input.transcript)
+    ? input.transcript.filter(Boolean)
+    : [];
+  const sampled = sampleEvenly(rawTranscript, MAX_NOTE_TRANSCRIPT_SEGMENTS);
+
+  const lines: string[] = [];
+  lines.push(`Target language: ${noteLanguage}`);
+  lines.push(`Title: ${safeString(metadata.title) || 'Lecture'}`);
+  if (safeString(metadata.channel)) lines.push(`Channel: ${safeString(metadata.channel)}`);
+  const playlistTitle = playlist?.title ?? metadata.playlistTitle;
+  if (playlistTitle) lines.push(`Playlist: ${playlistTitle}`);
+  if (resolveDetectedLanguage(session)) {
+    lines.push(`Spoken language: ${resolveDetectedLanguage(session)}`);
+  }
+  lines.push('');
+  lines.push('Transcript:');
+
+  let usedChars = 0;
+  for (const segment of sampled) {
+    const start = formatTimestamp(Math.max(0, finiteNumber(segment.startTime)));
+    const text = safeString(segment.text).replace(/\s+/g, ' ').trim().slice(0, MAX_NOTE_SEGMENT_CHARS);
+    if (!text) continue;
+    const row = `[${start}] ${text}`;
+    if (usedChars + row.length > MAX_NOTE_TRANSCRIPT_CHARS) break;
+    lines.push(row);
+    usedChars += row.length + 1;
+  }
+
+  return lines.join('\n');
+}
+
+function parseTimestampLabel(label: string): number | null {
+  const cleaned = label.replace(/[[\]\s]/g, '');
+  const parts = cleaned.split(':').map((p) => Number(p));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+/** Parses structured fields from pure Markdown notes and strips helper sections for display. */
+function parseMarkdownNoteReply(
+  markdown: string,
+  input: NoteSynthesizerInput,
+): ParsedSynthesizerReply['draft'] {
+  const cleaned = stripJsonCodeFence(markdown).replace(/\r\n/g, '\n').trim();
+  const metadataTitle = cleanInline((input.metadata ?? ({} as VideoMetadata)).title).slice(0, 200);
+  const lines = cleaned.split('\n');
+
+  let title = metadataTitle || 'Study Notes';
+  for (const line of lines) {
+    const h1 = /^#\s+(.+)$/.exec(line.trim());
+    if (h1) {
+      title = cleanInline(h1[1]).slice(0, 200) || title;
+      break;
+    }
+  }
+
+  const timelineEntries: TimelineEntry[] = [];
+  const reviewQuestions: ReviewQuestion[] = [];
+  const explicitConcepts: string[] = [];
+  const quiz: QuizQuestionDraft[] = [];
+  const visibleLines: string[] = [];
+
+  let section = '';
+  let hideSection = false;
+  for (const line of lines) {
+    const h2 = /^##\s+(.+)$/.exec(line.trim());
+    if (h2) {
+      section = h2[1].trim().toLowerCase();
+      hideSection = section === 'concepts' || section === 'flashcards' || section === 'quiz';
+      if (!hideSection) visibleLines.push(line);
+      continue;
+    }
+
+    if (!hideSection) visibleLines.push(line);
+
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    if (section === 'timeline') {
+      const m = /^[-*+]\s+(?:\*\*)?\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?(?:\*\*)?[\s:–—-]+(.+)$/.exec(trimmed);
+      if (m) {
+        const sec = parseTimestampLabel(m[1]);
+        const takeaway = m[2].trim();
+        if (sec !== null && takeaway) {
+          timelineEntries.push({ startTime: sec, endTime: sec, takeaway, frameId: null });
+        }
+      }
+    } else if (section === 'review questions') {
+      const m = /^(?:\d+[.)]|[-*+])\s+(.+)$/.exec(trimmed);
+      if (m) {
+        const question = m[1].trim();
+        if (question) reviewQuestions.push({ question, timestamp: null });
+      }
+    } else if (section === 'concepts') {
+      const m = /^[-*+]\s+(.+)$/.exec(trimmed);
+      if (m) explicitConcepts.push(m[1].replace(/\*\*/g, '').trim());
+    } else if (section === 'flashcards' || section === 'quiz') {
+      const m = /^[-*+]\s*Q:\s*(.+?)\s*\|\s*A:\s*(.+?)(?:\s*\|\s*T:\s*\[?(\d{1,2}:\d{2}(?::\d{2})?|none|null)?\]?)?$/i.exec(trimmed);
+      if (m) {
+        const question = m[1].trim();
+        const answer = m[2].trim();
+        const tsRaw = m[3] ? m[3].trim() : '';
+        const timestampSec =
+          tsRaw && !/^(none|null)$/i.test(tsRaw) ? parseTimestampLabel(tsRaw) : null;
+        if (question) quiz.push({ question, answer, timestampSec });
+      }
+    }
+  }
+
+  const rawVisible = visibleLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const contentMarkdown = rawVisible || cleaned;
+  const normalizedConcepts = normalizeConcepts(explicitConcepts);
+  const concepts =
+    normalizedConcepts.length > 0
+      ? normalizedConcepts
+      : deriveConceptsFromMarkdown(contentMarkdown);
+
+  return {
+    title,
+    contentMarkdown,
+    timelineEntries,
+    reviewQuestions,
+    concepts,
+    quiz:
+      quiz.length > 0
+        ? quiz
+        : reviewQuestions.map((q) => ({ question: q.question, answer: '', timestampSec: q.timestamp })),
+  };
+}
 
 /** Alias kept for callers/tests that look for the conventional name. */
 export const SYSTEM_PROMPT = SARVAM_SYSTEM_PROMPT;
@@ -364,9 +524,60 @@ export interface ParsedSynthesizerReply {
 }
 
 /**
- * Turns the assistant message into a draft. Handles plain JSON, fenced JSON and
- * JSON embedded in prose; falls back to prose-as-Markdown + mock structured
- * fields when no JSON object can be recovered.
+ * Recovers `contentMarkdown` from a truncated or slightly malformed JSON string
+ * starting with `{"title":...,"contentMarkdown":"...` so raw JSON is never
+ * rendered or saved as study notes.
+ */
+export function unwrapRawNoteJson(raw: string): string {
+  const unfenced = stripJsonCodeFence(typeof raw === 'string' ? raw : '').trim();
+  const braceIdx = unfenced.indexOf('{');
+  const trimmed = braceIdx >= 0 ? unfenced.slice(braceIdx) : unfenced;
+  if (!trimmed.startsWith('{') || !trimmed.includes('"contentMarkdown"')) {
+    return raw;
+  }
+  const parsed = parseJsonRecord(trimmed);
+  if (parsed && typeof parsed.contentMarkdown === 'string' && parsed.contentMarkdown.trim()) {
+    return parsed.contentMarkdown.trim();
+  }
+  const keyMatch = /"contentMarkdown"\s*:\s*"/.exec(trimmed);
+  if (!keyMatch) return raw;
+  let i = keyMatch.index + keyMatch[0].length;
+  let out = '';
+  while (i < trimmed.length) {
+    const ch = trimmed.charAt(i);
+    if (ch === '\\' && i + 1 < trimmed.length) {
+      const next = trimmed.charAt(i + 1);
+      if (next === 'n') out += '\n';
+      else if (next === 'r') out += '\r';
+      else if (next === 't') out += '\t';
+      else if (next === '"') out += '"';
+      else if (next === '\\') out += '\\';
+      else if (next === '/') out += '/';
+      else if (next === 'u' && i + 5 < trimmed.length) {
+        const hex = trimmed.slice(i + 2, i + 6);
+        const code = parseInt(hex, 16);
+        if (Number.isFinite(code)) {
+          out += String.fromCharCode(code);
+          i += 4;
+        } else {
+          out += next;
+        }
+      } else {
+        out += next;
+      }
+      i += 2;
+      continue;
+    }
+    if (ch === '"') break;
+    out += ch;
+    i += 1;
+  }
+  return out.trim() || raw;
+}
+
+/**
+ * Turns the assistant message into a draft. Handles plain JSON, fenced JSON,
+ * JSON embedded in prose, and truncated JSON containing `contentMarkdown`.
  */
 export function parseSynthesizerReply(content: string, input: NoteSynthesizerInput): ParsedSynthesizerReply {
   const raw = typeof content === 'string' ? content : '';
@@ -409,18 +620,11 @@ export function parseSynthesizerReply(content: string, input: NoteSynthesizerInp
     };
   }
 
-  // Non-JSON reply: keep the prose as the note body, without inventing structured fields.
-  const prose = raw.trim();
+  // Pure Markdown reply (or recovered from truncated/legacy JSON): parse structured sections cleanly.
+  const unwrapped = unwrapRawNoteJson(stripped);
   return {
     parsed: false,
-    draft: {
-      title: metadataTitle || 'Study Notes',
-      contentMarkdown: prose,
-      timelineEntries: [],
-      reviewQuestions: [],
-      concepts: deriveConceptsFromMarkdown(prose),
-      quiz: [],
-    },
+    draft: parseMarkdownNoteReply(unwrapped, input),
   };
 }
 
@@ -438,33 +642,57 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
 
   async synthesize(input: NoteSynthesizerInput): Promise<GeneratedNoteDraft> {
     const noteLanguage = resolveNoteLanguage(input.session);
-    const payload = buildSarvamNotePayload(input, noteLanguage);
-    const requestBody = {
-      model: SARVAM_NOTE_MODEL,
-      reasoning_effort: 'low',
-      temperature: 0.4,
-      max_tokens: 8192,
-      messages: [
-        { role: 'system', content: SARVAM_SYSTEM_PROMPT },
-        { role: 'user', content: JSON.stringify(payload) },
-      ],
+    const userMessage = buildMarkdownNoteUserMessage(input, noteLanguage);
+    const runOnce = async (temperature: number) => {
+      const requestBody = {
+        model: SARVAM_NOTE_MODEL,
+        reasoning_effort: 'none',
+        temperature,
+        max_tokens: 8192,
+        messages: [
+          { role: 'system', content: SARVAM_SYSTEM_PROMPT },
+          { role: 'user', content: userMessage },
+        ],
+      };
+      return sarvamFetchJson<unknown>(
+        this.config,
+        SARVAM_CHAT_PATH,
+        {
+          method: 'POST',
+          headers: bearerJsonHeaders(this.config.apiKey),
+          body: JSON.stringify(requestBody),
+        },
+        'Sarvam 105B chat',
+      );
     };
 
-    const response = await sarvamFetchJson<unknown>(
-      this.config,
-      SARVAM_CHAT_PATH,
-      {
-        method: 'POST',
-        headers: bearerJsonHeaders(this.config.apiKey),
-        body: JSON.stringify(requestBody),
-      },
-      'Sarvam 105B chat',
-    );
+    let response = await runOnce(0.35);
+    let content = extractAssistantContent(response);
+    if (!content.trim()) {
+      // Retry once with lower temperature in case of a transient empty completion.
+      response = await runOnce(0.2);
+      content = extractAssistantContent(response);
+    }
 
-    const content = extractAssistantContent(response);
     const { draft } = parseSynthesizerReply(content, input);
     if (!draft.contentMarkdown.trim()) {
-      throw new SarvamApiError('Sarvam 105B returned an empty note.', { status: 0, retryable: true });
+      const choice =
+        isRecord(response) && Array.isArray(response.choices) && isRecord(response.choices[0])
+          ? response.choices[0]
+          : null;
+      const finishReason = choice && typeof choice.finish_reason === 'string' ? choice.finish_reason : 'unknown';
+      const refusal =
+        choice && isRecord(choice.message) && typeof choice.message.refusal === 'string' && choice.message.refusal.trim()
+          ? `, refusal=${choice.message.refusal.trim()}`
+          : '';
+      const usage = isRecord(response) && isRecord(response.usage) ? response.usage : null;
+      const completionTokens = usage && typeof usage.completion_tokens === 'number' ? usage.completion_tokens : '?';
+      const details = usage && isRecord(usage.completion_tokens_details) ? usage.completion_tokens_details : null;
+      const reasoningTokens = details && typeof details.reasoning_tokens === 'number' ? details.reasoning_tokens : '?';
+      throw new SarvamApiError(
+        `Sarvam 105B returned an empty note (finish=${finishReason}, tokens=${completionTokens}, reasoning=${reasoningTokens}${refusal}).`,
+        { status: 0, retryable: true },
+      );
     }
     return {
       title: draft.title,

@@ -30,6 +30,7 @@ import type { NoteRecord } from '../../../shared/types';
 import { sendBackgroundCommand } from '../../../shared/messaging';
 import { LANGUAGE_OPTIONS, languageLabel } from '../../../shared/settings';
 import type { EngineSnapshot } from '../../../shared/types';
+import { unwrapRawNoteJson } from '../../../adapters/sarvam/sarvam-note-synthesizer';
 import { deleteNoteVersion, updateNoteContent } from '../../../storage/repository';
 import { RenderedMarkdown } from '../shared/RenderedMarkdown';
 import { NoteAudioControls } from './NoteAudioControls';
@@ -40,8 +41,8 @@ import {
   type ToolChipItem,
 } from '@/components/beautiful';
 import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
+import { Loader } from '@/components/beui/loader';
 import { TextShimmer } from '@/components/beui/text-shimmer';
-import { GlowOrb } from '@/components/rare/glow-orb';
 import { TaskList } from '@/components/rare/task-list';
 import {
   AlertDialog,
@@ -67,7 +68,6 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import {
   Select,
@@ -87,6 +87,8 @@ export interface NotesTabProps {
   bundle: SessionBundle;
   /** Incremented by "Edit in notes" in the source pane; focuses the personal notes box. */
   focusNotesSignal: number;
+  /** Live engine snapshot so side-panel generation & workspace regeneration stay synced. */
+  engineSnapshot?: EngineSnapshot | null;
   /** Re-reads the active session bundle after the note is regenerated or its language changes. */
   onReloadBundle?: () => void;
   /** Selection action: send a quoted passage to the session chat and switch tabs. */
@@ -99,14 +101,11 @@ const DEFAULT_NOTE_LANGUAGE = 'en-IN';
 const LANGUAGE_CODES: ReadonlySet<string> = new Set(LANGUAGE_OPTIONS.map((option) => option.code));
 
 const REGEN_STEPS = [
-  'Transcribe audio',
-  'Filter key moments',
-  'Read captured frames',
-  'Draft the new note',
-  'Update the quiz',
+  'Preparing transcript',
+  'Picking key moments',
+  'Writing notes',
+  'Updating quiz & Anki cards',
 ] as const;
-
-const ORB_COLORS = ['#f08a55', '#f6c177', '#e58aa4'];
 
 function normalizeNoteLanguage(value: string | null | undefined): string {
   const trimmed = typeof value === 'string' ? value.trim() : '';
@@ -166,7 +165,13 @@ function versionOptionLabel(note: NoteRecord, isLatest: boolean): string {
  * in place (stored as a user override) and deleted. "Listen" is present but
  * disabled — read-aloud is a placeholder for a later iteration.
  */
-export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat }: NotesTabProps) {
+export function NotesTab({
+  bundle,
+  focusNotesSignal,
+  engineSnapshot = null,
+  onReloadBundle,
+  onAskInChat,
+}: NotesTabProps) {
   const sessionId = bundle.session.id;
   const baseId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -174,10 +179,18 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
   const copyTimer = useRef<number | null>(null);
   const reloadTimer = useRef<number | null>(null);
 
+  const [notesView, setNotesView] = useState<'generated' | 'personal'>('generated');
   const [text, setText] = useState<string>(() => readPersonalNotes(sessionId));
   const [saveError, setSaveError] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [regenerating, setRegenerating] = useState(false);
+  const [requestingRegen, setRequestingRegen] = useState(false);
+  const [awaitingRegen, setAwaitingRegen] = useState<{
+    sessionId: string;
+    startedAt: number;
+    prevNoteCount: number;
+    prevNoteKey: string;
+    prevError: string;
+  } | null>(null);
   const [regenStep, setRegenStep] = useState(0);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -202,13 +215,16 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
   }, [notes, selectedNoteId]);
 
   // Displayed note: a browsed older version, or the bundle's latest note.
+  // Unwrap any previously saved raw-JSON note so it always renders cleanly.
   const showingOlder = selectedRecord != null;
-  const displayMarkdown = showingOlder
+  const rawDisplayMarkdown = showingOlder
     ? effectiveRecordMarkdown(selectedRecord)
     : (bundle.note?.markdown ?? '');
+  const displayMarkdown = useMemo(() => unwrapRawNoteJson(rawDisplayMarkdown), [rawDisplayMarkdown]);
+  const wasUnwrapped = displayMarkdown !== rawDisplayMarkdown;
   const displaySections = useMemo(
-    () => (showingOlder ? parseNoteSections(displayMarkdown) : bundle.sections),
-    [bundle.sections, displayMarkdown, showingOlder],
+    () => (showingOlder || wasUnwrapped ? parseNoteSections(displayMarkdown) : bundle.sections),
+    [bundle.sections, displayMarkdown, showingOlder, wasUnwrapped],
   );
   const hasNoteContent = showingOlder
     ? displayMarkdown.trim().length > 0
@@ -240,14 +256,73 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
     setNoteLanguage(noteLanguageTarget);
   }, [sessionId, noteKey, noteLanguageTarget]);
 
+  // Derived live regeneration state: stays active through async background work
+  // and also reflects notes started from the extension side panel.
+  const runtime = engineSnapshot?.runtime ?? null;
+  const runtimeForSession = runtime !== null && runtime.sessionId === sessionId;
+  const runtimeGenerating = runtimeForSession && runtime.state === 'GENERATING';
+  const runtimeError = runtimeForSession && typeof runtime.lastError === 'string' ? runtime.lastError.trim() : '';
+  const waitingForThisSession = awaitingRegen !== null && awaitingRegen.sessionId === sessionId;
+  const regenerating = requestingRegen || waitingForThisSession || runtimeGenerating;
+
+  // Clear awaitingRegen once a fresh note arrives, a real error surfaces, or 60s elapses.
+  useEffect(() => {
+    if (!awaitingRegen || awaitingRegen.sessionId !== sessionId) return undefined;
+    const noteArrived =
+      notes.length > awaitingRegen.prevNoteCount ||
+      (noteKey !== awaitingRegen.prevNoteKey && Boolean(bundle.note));
+    if (noteArrived) {
+      setAwaitingRegen(null);
+      setSelectedNoteId(null);
+      const latestVer = notes[0]?.version ?? bundle.note?.version;
+      toast.success(
+        latestVer != null ? `Note updated (v${latestVer}).` : 'Note updated.',
+      );
+      return undefined;
+    }
+    if (
+      runtimeForSession &&
+      runtime.state !== 'GENERATING' &&
+      runtimeError &&
+      runtimeError !== awaitingRegen.prevError
+    ) {
+      setAwaitingRegen(null);
+      toast.error(runtimeError);
+      return undefined;
+    }
+    const elapsed = Date.now() - awaitingRegen.startedAt;
+    if (elapsed >= 60_000) {
+      setAwaitingRegen(null);
+      toast.error('Note generation is taking longer than expected. Check the transcript and try again.');
+      return undefined;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setAwaitingRegen((current) =>
+        current && current.sessionId === sessionId ? null : current,
+      );
+    }, 60_000 - elapsed);
+    return () => window.clearTimeout(timeoutId);
+  }, [awaitingRegen, bundle.note, noteKey, notes, runtime, runtimeError, runtimeForSession, sessionId]);
+
+  // Poll gently while generating so notes sync reliably even if a broadcast message is missed.
+  useEffect(() => {
+    if (!regenerating || !onReloadBundle) return undefined;
+    const id = window.setInterval(() => {
+      onReloadBundle();
+    }, 1200);
+    return () => window.clearInterval(id);
+  }, [onReloadBundle, regenerating]);
+
   // Load the right personal notes when the session changes; reset version/edit state.
   useEffect(() => {
+    setNotesView('generated');
     setText(readPersonalNotes(sessionId));
     setSaveError(false);
     setSelectedNoteId(null);
     setEditing(false);
     setEditDraft('');
     setSelectionText('');
+    setAwaitingRegen((current) => (current && current.sessionId === sessionId ? current : null));
   }, [sessionId]);
 
   // Leaving edit mode whenever the targeted version or its override changes.
@@ -277,19 +352,23 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
     return () => window.clearInterval(id);
   }, [regenerating]);
 
-  // "Edit in notes" from the source pane: focus + reveal the textarea.
+  // "Edit in notes" from the source pane: switch to Your notes and focus the textarea.
   useEffect(() => {
     if (focusNotesSignal <= 0) return;
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.focus();
-    textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const end = textarea.value.length;
-    try {
-      textarea.setSelectionRange(end, end);
-    } catch {
-      /* Some browsers disallow selection changes on hidden elements; focus is enough. */
-    }
+    setNotesView('personal');
+    const id = window.setTimeout(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const end = textarea.value.length;
+      try {
+        textarea.setSelectionRange(end, end);
+      } catch {
+        /* Some browsers disallow selection changes on hidden elements; focus is enough. */
+      }
+    }, 40);
+    return () => window.clearTimeout(id);
   }, [focusNotesSignal]);
 
   useEffect(
@@ -303,10 +382,18 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
   const handleRegenerate = useCallback(async () => {
     if (regenerating) return;
     if (!backgroundAvailable()) {
-      toast.error('Connect the extension background to change session options.');
+      toast.error('Connect the extension background to regenerate notes.');
       return;
     }
-    setRegenerating(true);
+    setNotesView('generated');
+    setRequestingRegen(true);
+    const snapshotBefore = {
+      sessionId: bundle.session.id,
+      startedAt: Date.now(),
+      prevNoteCount: notes.length,
+      prevNoteKey: noteKey,
+      prevError: runtimeError,
+    };
     try {
       const result = await sendBackgroundCommand<EngineSnapshot>({
         target: 'background',
@@ -318,25 +405,17 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
         toast.error(result.message || 'Could not regenerate the note.');
         return;
       }
-      toast.success(`Regenerating note in ${languageLabel(noteLanguage)}…`);
-      // A fresh version becomes the latest: leave any browsed/edited older version.
+      // Keep loading card & spinner visible until the saved note actually lands.
+      setAwaitingRegen(snapshotBefore);
       setSelectedNoteId(null);
       setEditing(false);
       onReloadBundle?.();
-      // The engine saves the new version asynchronously and broadcasts
-      // LIBRARY_CHANGED; a second reload shortly after catches that save even
-      // when the host only reloads on demand.
-      if (reloadTimer.current !== null) window.clearTimeout(reloadTimer.current);
-      reloadTimer.current = window.setTimeout(() => {
-        reloadTimer.current = null;
-        onReloadBundle?.();
-      }, 600);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not regenerate the note.');
     } finally {
-      setRegenerating(false);
+      setRequestingRegen(false);
     }
-  }, [bundle.session.id, noteLanguage, onReloadBundle, regenerating]);
+  }, [bundle.session.id, noteKey, noteLanguage, notes.length, onReloadBundle, regenerating, runtimeError]);
 
   const handleVersionChange = useCallback(
     (value: string) => {
@@ -529,7 +608,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
 
   const note = bundle.note;
   const hasSections = displaySections.length > 0;
-  const canRegenerate = bundle.chunkCount > 0;
+  const canRegenerate = bundle.chunkCount > 0 || bundle.transcript.length > 0;
 
   // Only translator-backed saved notes carry this indicator; direct drafts in
   // the target language ('sarvam-105b') and mocks are not "translated".
@@ -541,21 +620,6 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
   const translatedIntoTarget = bundle.savedNote?.language
     ? languageLabel(bundle.savedNote.language)
     : '';
-
-  const displayedVersion = showingOlder ? selectedRecord.version : note?.version;
-  const displayedStatus = showingOlder
-    ? selectedRecord.status
-    : (bundle.savedNote?.status ?? 'draft');
-
-  const noteChip =
-    !showingOlder && bundle.isPreviewNote
-      ? { label: 'Preview · not saved', variant: 'warning' as const }
-      : displayedVersion != null
-        ? {
-            label: `v${displayedVersion} ${displayedStatus}`,
-            variant: 'accent' as const,
-          }
-        : { label: 'Not generated yet', variant: 'soft' as const };
 
   const versionSelectValue = showingOlder ? selectedRecord.id : (latestRecordId ?? '');
   const newestVersion = latestRecord?.version ?? null;
@@ -614,94 +678,130 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
   );
 
   return (
-    <div className="relative flex flex-col gap-[18px]">
-      <Field className="gap-2" aria-label="Your notes">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <FieldLabel
-            htmlFor={`${baseId}-personal`}
-            className="text-[11px] font-semibold tracking-[0.06em] text-[var(--text-secondary)] uppercase"
-          >
-            Your notes
-          </FieldLabel>
-          <div className="ml-auto inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span
-              className={`inline-flex items-center gap-1 text-[12px] whitespace-nowrap ${
-                saveError ? 'text-[var(--danger)]' : 'text-[var(--text-tertiary)]'
-              }`}
-              role="status"
-              aria-live="polite"
-            >
-              <ActionSwapBlurIcon
-                value={saveError ? 'error' : 'saved'}
-                className="size-3 text-[var(--success)]"
-              >
-                {saveError ? (
-                  <WarningCircle size={13} weight="fill" className="size-3 text-[var(--danger)]" aria-hidden="true" />
-                ) : (
-                  <Check size={13} weight="bold" className="size-3 text-[var(--success)]" aria-hidden="true" />
-                )}
-              </ActionSwapBlurIcon>
-              <ActionSwapBlurText value={saveError ? 'error' : 'saved'}>
-                {saveError ? "Couldn't save" : 'Saved'}
-              </ActionSwapBlurText>
+    <div className="relative flex flex-col gap-4">
+      {/* Clean sub-section switcher: Generated notes | Your notes */}
+      <div
+        className="inline-flex w-fit items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1"
+        role="tablist"
+        aria-label="Notes view"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={notesView === 'generated'}
+          onClick={() => setNotesView('generated')}
+          className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${
+            notesView === 'generated'
+              ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(28,27,24,0.08)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <span>Generated notes</span>
+          {notes.length > 0 ? (
+            <span className="rounded-full bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10.5px] leading-none font-semibold text-[var(--text-secondary)] tabular-nums">
+              {notes.length}
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => void handleCopy()}
-              disabled={!hasNoteContent || !displayMarkdown}
-              className="h-7 rounded-full px-2.5 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-              title={
-                hasNoteContent && displayMarkdown
-                  ? showingOlder
-                    ? `Copy v${displayedVersion} markdown to your clipboard`
-                    : 'Copy the generated note markdown to your clipboard'
-                  : 'No generated note to copy yet'
-              }
+          ) : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={notesView === 'personal'}
+          onClick={() => setNotesView('personal')}
+          className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${
+            notesView === 'personal'
+              ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(28,27,24,0.08)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <span>Your notes</span>
+          {text.trim().length > 0 ? (
+            <span className="size-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
+          ) : null}
+        </button>
+      </div>
+
+      {notesView === 'personal' ? (
+        <Field className="gap-2.5" aria-label="Your notes">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <FieldLabel
+              htmlFor={`${baseId}-personal`}
+              className="text-[11.5px] font-semibold tracking-[0.04em] text-[var(--text-secondary)] uppercase"
             >
-              <ActionSwapBlurIcon value={copied ? 'copied' : 'copy'} className="size-3.5">
-                {copied ? (
-                  <Check size={14} weight="bold" className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <Copy size={14} className="size-3.5" aria-hidden="true" />
-                )}
-              </ActionSwapBlurIcon>
-              <ActionSwapBlurText value={copied ? 'copied' : 'copy'}>
-                {copied ? 'Copied' : 'Copy generated notes'}
-              </ActionSwapBlurText>
-            </Button>
+              Your notes
+            </FieldLabel>
+            <div className="ml-auto inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span
+                className={`inline-flex items-center gap-1 text-[12px] whitespace-nowrap ${
+                  saveError ? 'text-[var(--danger)]' : 'text-[var(--text-tertiary)]'
+                }`}
+                role="status"
+                aria-live="polite"
+              >
+                <ActionSwapBlurIcon
+                  value={saveError ? 'error' : 'saved'}
+                  className="size-3 text-[var(--success)]"
+                >
+                  {saveError ? (
+                    <WarningCircle size={13} weight="fill" className="size-3 text-[var(--danger)]" aria-hidden="true" />
+                  ) : (
+                    <Check size={13} weight="bold" className="size-3 text-[var(--success)]" aria-hidden="true" />
+                  )}
+                </ActionSwapBlurIcon>
+                <ActionSwapBlurText value={saveError ? 'error' : 'saved'}>
+                  {saveError ? "Couldn't save" : 'Saved'}
+                </ActionSwapBlurText>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => void handleCopy()}
+                disabled={!hasNoteContent || !displayMarkdown}
+                className="h-7 rounded-full px-2.5 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                title={
+                  hasNoteContent && displayMarkdown
+                    ? 'Copy the generated note markdown to your clipboard'
+                    : 'No generated note to copy yet'
+                }
+              >
+                <ActionSwapBlurIcon value={copied ? 'copied' : 'copy'} className="size-3.5">
+                  {copied ? (
+                    <Check size={14} weight="bold" className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy size={14} className="size-3.5" aria-hidden="true" />
+                  )}
+                </ActionSwapBlurIcon>
+                <ActionSwapBlurText value={copied ? 'copied' : 'copy'}>
+                  {copied ? 'Copied' : 'Copy generated'}
+                </ActionSwapBlurText>
+              </Button>
+            </div>
           </div>
-        </div>
-        <Textarea
-          id={`${baseId}-personal`}
-          ref={textareaRef}
-          className="min-h-[132px] resize-y rounded-xl border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-3 text-[14px] leading-[1.65] text-[var(--text-primary)] shadow-none placeholder:text-[var(--text-tertiary)] focus-visible:border-[var(--border-focus)] focus-visible:ring-[3px] focus-visible:ring-[rgb(28_27_24/0.07)]"
-          value={text}
-          onChange={handleChange}
-          placeholder="Capture your own takeaways, questions or reminders…"
-          spellCheck
-          rows={5}
-          aria-invalid={saveError ? true : undefined}
-        />
-        {saveError ? (
-          <FieldError className="text-[12px]">
-            Couldn&apos;t save locally — storage may be full or unavailable.
-          </FieldError>
-        ) : null}
-      </Field>
-
-      <Separator className="bg-[var(--border-subtle)]" />
-
-      <section className="flex min-w-0 flex-col gap-2.5" aria-label="Generated note">
+          <Textarea
+            id={`${baseId}-personal`}
+            ref={textareaRef}
+            className="min-h-[320px] resize-y rounded-xl border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-3 text-[14px] leading-[1.65] text-[var(--text-primary)] shadow-none placeholder:text-[var(--text-tertiary)] focus-visible:border-[var(--border-focus)] focus-visible:ring-[3px] focus-visible:ring-[rgb(28_27_24/0.07)]"
+            value={text}
+            onChange={handleChange}
+            placeholder="Capture your own takeaways, questions or reminders…"
+            spellCheck
+            rows={12}
+            aria-invalid={saveError ? true : undefined}
+          />
+          {saveError ? (
+            <FieldError className="text-[12px]">
+              Couldn&apos;t save — storage may be full or unavailable.
+            </FieldError>
+          ) : null}
+        </Field>
+      ) : (
+      <section className="flex min-w-0 flex-col gap-3" aria-label="Generated note">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <div className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="text-[14px] leading-snug font-semibold text-[var(--text-primary)]">
               Generated note
             </h3>
-            <Badge variant={noteChip.variant} className="h-auto min-h-[22px] px-2.5 py-0.5 text-[11px] font-semibold">
-              <ActionSwapBlurText value={noteChip.label}>{noteChip.label}</ActionSwapBlurText>
-            </Badge>
             {isEdited ? (
               <Badge
                 variant="warning"
@@ -914,19 +1014,17 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
 
         {regenerating ? (
           <div
-            className="session-reveal flex items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-card)] px-3.5 py-3"
+            className="session-reveal flex items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3.5"
             role="status"
             aria-live="polite"
           >
-            <span className="session-thinking-orb inline-flex" aria-hidden="true">
-              <GlowOrb size={44} state="thinking" colors={ORB_COLORS} rim="#d95f33" aria-hidden="true" />
-            </span>
+            <Loader variant="dot-matrix" size={16} label="Generating note" className="mt-0.5 shrink-0 text-[var(--accent)]" />
             <div className="min-w-0 flex-1">
               <TextShimmer
                 as="span"
-                className="text-[12.5px] font-semibold text-[var(--text-secondary)]"
+                className="text-[13px] font-semibold text-[var(--text-primary)]"
               >
-                Regenerating note in {languageLabel(noteLanguage)}…
+                Generating note in {languageLabel(noteLanguage)}…
               </TextShimmer>
               <TaskList
                 className="note-pipeline mt-2 gap-1"
@@ -1091,8 +1189,9 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
           </div>
         )}
       </section>
+      )}
 
-      {selectionText && !editing ? (
+      {notesView === 'generated' && selectionText && !editing ? (
         <div className="pointer-events-none sticky bottom-0 z-20 -mt-3 flex justify-center pb-1">
           <div className="pointer-events-auto max-w-full overflow-x-auto rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <SelectionActions

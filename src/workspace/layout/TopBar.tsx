@@ -172,11 +172,6 @@ export function TopBar({
       case 'settings':
         return [home, { label: 'Settings', current: true }];
       case 'session': {
-        const playlistLabel = bundle?.playlist
-          ? bundle.playlist.title.trim() || 'Playlist'
-          : bundle
-            ? 'Standalone'
-            : 'Session';
         const title = bundle
           ? sessionTitle
           : bundleLoading
@@ -184,11 +179,15 @@ export function TopBar({
             : bundleError
               ? 'Session unavailable'
               : 'Session';
-        return [
-          home,
-          { label: playlistLabel, title: playlistLabel },
-          { label: title, title, current: true },
-        ];
+        if (bundle?.playlist) {
+          const playlistLabel = bundle.playlist.title.trim() || 'Playlist';
+          return [
+            home,
+            { label: playlistLabel, title: playlistLabel },
+            { label: title, title, current: true },
+          ];
+        }
+        return [home, { label: title, title, current: true }];
       }
     }
   }, [route, bundle, bundleLoading, bundleError, onNavigate, sessionTitle]);
