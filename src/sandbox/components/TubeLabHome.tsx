@@ -1,5 +1,15 @@
-import { AudioLines, CircleAlert, LayoutDashboard, Play, Sparkles } from 'lucide-react';
-import { formatClock, formatViews, languageTone, type SandboxVideo } from '../videos';
+import {
+  CircleAlert,
+  Clock,
+  Flame,
+  History,
+  Home,
+  LayoutDashboard,
+  ListVideo,
+  Play,
+  PlaySquare,
+} from 'lucide-react';
+import { formatClock, formatViews, type SandboxVideo } from '../videos';
 
 interface TubeLabHomeProps {
   videos: SandboxVideo[];
@@ -34,186 +44,157 @@ export function TubeLabHome({
   const visible = videos.filter((video) => {
     if (activeFilter !== 'all' && video.language !== activeFilter) return false;
     if (!needle) return true;
-    return `${video.title} ${video.channel} ${video.description} ${video.languageLabel}`.toLowerCase().includes(needle);
+    return `${video.title} ${video.channel} ${video.description} ${video.languageLabel}`
+      .toLowerCase()
+      .includes(needle);
   });
 
   return (
-    <main className="tb-home">
-      <section className="tb-hero">
-        <div className="tb-hero-copy">
-          <p className="tb-eyebrow">
-            <Sparkles size={13} aria-hidden="true" /> A dummy video site for a live hackathon sandbox
-          </p>
-          <h1 className="tb-hero-title">Learn something new in a minute.</h1>
-          <p className="tb-hero-sub">
-            Pick a short lesson below and press play. Then open the <strong>Ambient Notes</strong> extension
-            button in the top-right: the real side panel listens to this tab, records the audio, and turns it
-            into notes in your browser — no install needed.
-          </p>
-          <div className="tb-hero-points">
-            <span className="tb-point">Real tab audio capture</span>
-            <span className="tb-point">Real Sarvam adapters with your key</span>
-            <span className="tb-point">Real IndexedDB &amp; workspace</span>
-          </div>
-        </div>
+    <div className="tb-yt-layout">
+      {/* Left YouTube-style navigation rail */}
+      <aside className="tb-yt-sidebar" aria-label="YouTube navigation">
+        <button
+          type="button"
+          className={`tb-side-item${activeFilter === 'all' ? ' is-active' : ''}`}
+          onClick={() => onFilterChange('all')}
+        >
+          <Home size={18} />
+          <span>Home</span>
+        </button>
+        <button type="button" className="tb-side-item" onClick={() => onFilterChange('all')}>
+          <Flame size={18} />
+          <span>Shorts</span>
+        </button>
+        <div className="tb-side-sep" />
+        <p className="tb-side-heading">You</p>
+        <button type="button" className="tb-side-item" onClick={onOpenDashboard}>
+          <History size={18} />
+          <span>History</span>
+        </button>
+        <button type="button" className="tb-side-item" onClick={onOpenDashboard}>
+          <ListVideo size={18} />
+          <span>Playlists</span>
+        </button>
+        <button type="button" className="tb-side-item" onClick={onOpenDashboard}>
+          <Clock size={18} />
+          <span>Watch Later</span>
+        </button>
+        <button type="button" className="tb-side-item" onClick={onOpenDashboard}>
+          <PlaySquare size={18} />
+          <span>Subscriptions</span>
+        </button>
+        <div className="tb-side-sep" />
+        <button type="button" className="tb-side-item tb-side-bm" onClick={onOpenDashboard}>
+          <LayoutDashboard size={18} />
+          <span>Benchmate Notes</span>
+        </button>
+      </aside>
 
-        <aside className="tb-how" aria-label="How to try the sandbox">
-          <h2 className="tb-how-title">Try it in 3 steps</h2>
-          <ol className="tb-how-list">
-            <li>
-              <span className="tb-how-num">1</span>
-              <span>
-                <strong>Play a clip</strong> on TubeLab. Sound stays on — the capture is live from this tab.
-              </span>
-            </li>
-            <li>
-              <span className="tb-how-num">2</span>
-              <span>
-                <strong>Open the Ambient Notes extension</strong> (top-right). Paste your Sarvam API key for
-                real transcription &amp; notes, or choose <em>Try Demo Session</em> to run the built-in mock
-                adapters.
-              </span>
-            </li>
-            <li>
-              <span className="tb-how-num">3</span>
-              <span>
-                <strong>Press Start Listening</strong> in the panel, then <em>Generate Now</em> (or pause for
-                30s) and open the <strong>Dashboard</strong> to read the note.
-              </span>
-            </li>
-          </ol>
-          <button type="button" className="tb-link-btn" onClick={onOpenDashboard}>
-            <LayoutDashboard size={14} aria-hidden="true" /> Already listening? Open the dashboard
+      <main className="tb-yt-main">
+        {/* Category filter chips */}
+        <div className="tb-yt-chips" role="group" aria-label="Filter by language">
+          <button
+            type="button"
+            className={`tb-chip${activeFilter === 'all' ? ' is-active' : ''}`}
+            onClick={() => onFilterChange('all')}
+            aria-pressed={activeFilter === 'all'}
+          >
+            All
           </button>
-        </aside>
-      </section>
-
-      <section className="tb-feed" aria-label="Videos">
-        <div className="tb-feed-head">
-          <h2 className="tb-feed-title">Short lessons</h2>
-          <div className="tb-filters" role="group" aria-label="Filter by language">
+          {languages.map((language) => (
             <button
+              key={language.code}
               type="button"
-              className={`tb-chip${activeFilter === 'all' ? ' is-active' : ''}`}
-              onClick={() => onFilterChange('all')}
-              aria-pressed={activeFilter === 'all'}
+              className={`tb-chip${activeFilter === language.code ? ' is-active' : ''}`}
+              onClick={() => onFilterChange(language.code)}
+              aria-pressed={activeFilter === language.code}
             >
-              All
+              {language.label}
             </button>
-            {languages.map((language) => (
-              <button
-                key={language.code}
-                type="button"
-                className={`tb-chip${activeFilter === language.code ? ' is-active' : ''}`}
-                onClick={() => onFilterChange(language.code)}
-                aria-pressed={activeFilter === language.code}
-              >
-                {language.label}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
 
-        {loading ? (
-          <div className="tb-grid" aria-busy="true" aria-label="Loading videos">
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="tb-card tb-card-skeleton">
-                <div className="tb-skel tb-skel-thumb" />
-                <div className="tb-card-body">
-                  <div className="tb-skel tb-skel-line" />
-                  <div className="tb-skel tb-skel-line is-short" />
+        {/* Video grid */}
+        <section className="tb-feed" aria-label="Videos" data-tour="video-grid">
+          {loading ? (
+            <div className="tb-grid" aria-busy="true" aria-label="Loading videos">
+              {[0, 1, 2, 3].map((index) => (
+                <div key={index} className="tb-card tb-card-skeleton">
+                  <div className="tb-skel tb-skel-thumb" />
+                  <div className="tb-card-body">
+                    <div className="tb-skel tb-skel-line" />
+                    <div className="tb-skel tb-skel-line is-short" />
+                  </div>
                 </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="tb-empty" role="alert">
+              <CircleAlert size={20} aria-hidden="true" />
+              <div>
+                <p className="tb-empty-title">The demo videos could not be loaded</p>
+                <p className="tb-empty-text">{error}</p>
               </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="tb-empty" role="alert">
-            <CircleAlert size={20} aria-hidden="true" />
-            <div>
-              <p className="tb-empty-title">The demo videos could not be loaded</p>
-              <p className="tb-empty-text">{error}</p>
-            </div>
-            {onRetry ? (
-              <button type="button" className="tb-btn" onClick={onRetry}>
-                Try again
-              </button>
-            ) : null}
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="tb-empty">
-            <div>
-              <p className="tb-empty-title">{videos.length === 0 ? 'No demo videos yet' : 'No clips match those filters'}</p>
-              <p className="tb-empty-text">
-                {videos.length === 0
-                  ? 'Run scripts/fetch-sandbox-videos.py to download the demo clips into public/sandbox/videos.'
-                  : 'Try another language or clear the search box.'}
-              </p>
-            </div>
-            {videos.length > 0 ? (
-              <button
-                type="button"
-                className="tb-btn"
-                onClick={() => {
-                  onFilterChange('all');
-                }}
-              >
-                Show all clips
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="tb-grid">
-            {visible.map((video) => (
-              <article key={video.id} className="tb-card">
-                <button
-                  type="button"
-                  className="tb-thumb"
-                  onClick={() => onWatch(video.id)}
-                  aria-label={`Watch ${video.title}`}
-                  data-testid={`video-card-${video.id}`}
-                >
-                  {video.poster ? (
-                    <img src={video.poster} alt="" loading="lazy" draggable={false} />
-                  ) : (
-                    <span className="tb-thumb-fallback" aria-hidden="true">
-                      <Play size={26} fill="currentColor" />
-                    </span>
-                  )}
-                  <span className="tb-thumb-play" aria-hidden="true">
-                    <Play size={20} fill="currentColor" />
-                  </span>
-                  <span className="tb-thumb-dur">{formatClock(video.durationSec)}</span>
-                  <span className={`tb-lang tb-lang-${languageTone(video.language)}`}>{video.languageLabel}</span>
+              {onRetry ? (
+                <button type="button" className="tb-btn" onClick={onRetry}>
+                  Try again
                 </button>
-                <div className="tb-card-body">
-                  <h3 className="tb-card-title">
-                    <button type="button" onClick={() => onWatch(video.id)}>
-                      {video.title}
-                    </button>
-                  </h3>
-                  <p className="tb-card-ch">{video.channel}</p>
-                  <p className="tb-card-meta">
-                    {formatViews(video.id)} · {video.languageLabel} · {formatClock(video.durationSec)}
-                  </p>
-                  <p className="tb-card-desc">{video.description}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="tb-note-strip" aria-label="About this sandbox">
-        <span className="tb-note-icon" aria-hidden="true">
-          <AudioLines size={16} />
-        </span>
-        <p>
-          <strong>This page is the “tab” Ambient Notes is watching.</strong> The address bar shows the
-          simulated URL the extension sees (<code>tubelab.demo</code>). Everything else is real: the side panel,
-          the capture engine, IndexedDB, and — when you save your own Sarvam API key — live Sarvam speech and
-          note generation. Without a key, the built-in mock adapters run instead.
-        </p>
-      </section>
-    </main>
+              ) : null}
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="tb-empty">
+              <div>
+                <p className="tb-empty-title">
+                  {videos.length === 0 ? 'No demo videos yet' : 'No clips match those filters'}
+                </p>
+                <p className="tb-empty-text">
+                  {videos.length === 0
+                    ? 'Run scripts/fetch-sandbox-videos.py to download the demo clips into public/sandbox/videos.'
+                    : 'Try another language or clear the search box.'}
+                </p>
+              </div>
+              {videos.length > 0 ? (
+                <button type="button" className="tb-btn" onClick={() => onFilterChange('all')}>
+                  Show all clips
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="tb-grid">
+              {visible.map((video) => (
+                <button
+                  key={video.id}
+                  type="button"
+                  className="tb-card"
+                  onClick={() => onWatch(video.id)}
+                >
+                  <div className="tb-thumb-wrap">
+                    {video.poster ? (
+                      <img src={video.poster} alt="" className="tb-thumb" loading="lazy" />
+                    ) : null}
+                    <span className="tb-duration">{formatClock(video.durationSec)}</span>
+                    <span className="tb-play-hover" aria-hidden="true">
+                      <Play size={18} fill="currentColor" strokeWidth={0} />
+                    </span>
+                  </div>
+                  <div className="tb-card-row">
+                    <span className="tb-channel-avatar" aria-hidden="true">
+                      {video.channel.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="tb-card-body">
+                      <h3 className="tb-card-title">{video.title}</h3>
+                      <p className="tb-card-meta">{video.channel}</p>
+                      <p className="tb-card-meta">
+                        {formatViews(video.id)} · {video.languageLabel}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

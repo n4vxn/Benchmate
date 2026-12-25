@@ -10,8 +10,8 @@ import {
   SarvamPodcastGenerator,
   SarvamTranscriber,
   SarvamTts,
-  buildLocalPodcastScript,
   prepareTextForSpeech,
+  resolveSarvamRuntimeConfig,
   resolveTtsLanguageCode,
   type PodcastTurn,
 } from '../../adapters/sarvam';
@@ -54,11 +54,8 @@ export async function generateSpeechTrack(
 ): Promise<{ url: string | null; provider: 'bulbul:v3' | 'browser'; languageCode: string; dispose: () => void }> {
   const apiKey = await getApiKey();
   const lang = resolveTtsLanguageCode(languageCode);
-  if (!apiKey) {
-    return { url: null, provider: 'browser', languageCode: lang, dispose: () => {} };
-  }
 
-  const tts = new SarvamTts({ apiKey });
+  const tts = new SarvamTts(resolveSarvamRuntimeConfig(apiKey));
   const result = await tts.synthesize(rawText, {
     languageCode: lang,
     speaker,
@@ -84,19 +81,8 @@ export async function generatePodcastRecap(
 ): Promise<GeneratedPodcastTrack> {
   const apiKey = await getApiKey();
   const lang = resolveTtsLanguageCode(languageCode);
-  if (!apiKey) {
-    const local = buildLocalPodcastScript(title, noteMarkdown);
-    return {
-      title: local.title,
-      script: local.turns,
-      url: null,
-      provider: 'browser',
-      languageCode: lang,
-      dispose: () => {},
-    };
-  }
 
-  const generator = new SarvamPodcastGenerator({ apiKey });
+  const generator = new SarvamPodcastGenerator(resolveSarvamRuntimeConfig(apiKey));
   const result = await generator.generate(title, noteMarkdown, lang);
   const url = URL.createObjectURL(result.blob);
   return {
@@ -162,11 +148,7 @@ export function stopBrowserSpeech(): void {
  */
 export async function transcribeVoiceQuestion(blob: Blob, durationSec: number): Promise<string> {
   const apiKey = await getApiKey();
-  if (!apiKey) {
-    throw new Error('Add your Sarvam API key in Settings to transcribe voice questions with Saaras v4.');
-  }
-
-  const transcriber = new SarvamTranscriber({ apiKey });
+  const transcriber = new SarvamTranscriber(resolveSarvamRuntimeConfig(apiKey));
   const now = new Date().toISOString();
   const safeDuration = Math.max(0.5, Math.min(28, durationSec || 5));
 

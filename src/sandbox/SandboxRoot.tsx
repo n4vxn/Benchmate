@@ -15,6 +15,7 @@ import {
 } from './shim/bridge';
 import { resumeCaptureContext } from './shim/capture-graph';
 import { loadSandboxVideos, type SandboxVideo } from './videos';
+import { startSandboxTour } from './lib/tour';
 
 /**
  * The real workspace dashboard is loaded lazily: its hash router attaches a
@@ -375,10 +376,15 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
         liveLabel={liveLabel}
         hasKey={hasApiKey}
         query={query}
+        activeTab={dashboardOpen ? 'workspace' : 'youtube'}
         onQueryChange={setQuery}
         onTogglePanel={togglePanel}
         onOpenDashboard={() => enterDashboard('#/library')}
-        onHome={goHome}
+        onHome={() => {
+          if (dashboardOpen) exitDashboard();
+          goHome();
+        }}
+        onStartTour={startSandboxTour}
       />
 
       {activeVideo ? (
@@ -405,12 +411,11 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
 
       <footer className="tb-footer">
         <span className="tb-footer-brand">
-          <AudioLines size={14} aria-hidden="true" /> TubeLab × Ambient Notes · live hackathon sandbox
+          <AudioLines size={14} aria-hidden="true" /> Benchmate · live browser sandbox
         </span>
         <span className="tb-footer-text">
-          TubeLab is a fictional video site. Demo clips are Creative-Commons-style educational picks,
-          attributed on each watch page and in <code>public/sandbox/videos.json</code>. Not affiliated with
-          YouTube.
+          Simulated YouTube interface with local educational clips in <code>public/sandbox/videos.json</code>.
+          Not affiliated with YouTube.
         </span>
       </footer>
 

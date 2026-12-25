@@ -38,6 +38,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@shadcn/react": "^0.3.1",
     "cn": "^0.5.2",
+    "driver.js": "^1.14.0",
     "motion": "^15.0.3",
     "radix-ui": "^1.9.1",
     "react": "^19.2.0",

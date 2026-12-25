@@ -5,9 +5,11 @@
 
 export {
   SARVAM_DEFAULT_BASE_URL,
+  SARVAM_PROXY_BASE_URL,
   SarvamApiError,
   isRetryableSarvamStatus,
   resolveSarvamConfig,
+  resolveSarvamRuntimeConfig,
   subscriptionHeaders,
   bearerJsonHeaders,
   sarvamFetchText,

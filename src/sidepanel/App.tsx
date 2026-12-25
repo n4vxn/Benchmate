@@ -66,7 +66,7 @@ export function App() {
   const panel = useSidepanel();
   const reduce = useReducedMotion() ?? false;
 
-  const showOnboarding = panel.settingsLoaded && panel.onboardingVisible && panel.settings !== null;
+  const showOnboarding = false;
   const showLive = panel.settingsLoaded && !showOnboarding;
 
   /*

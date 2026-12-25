@@ -13,6 +13,7 @@ import {
   SarvamChatResponder,
   SarvamEmbeddings,
   cosineSimilarity,
+  resolveSarvamRuntimeConfig,
   type RetrievedExcerpt,
 } from '../../adapters/sarvam';
 import { formatTimestamp } from '../../shared/format';
@@ -165,7 +166,7 @@ export async function ensureSessionEmbeddings(
   }
 
   if (toEmbed.length > 0) {
-    const embedder = new SarvamEmbeddings({ apiKey });
+    const embedder = new SarvamEmbeddings(resolveSarvamRuntimeConfig(apiKey));
     const vectors = await embedder.embed(
       toEmbed.map((c) => c.text),
       'document',
@@ -227,15 +228,12 @@ export async function answerSessionQuestionSmart(
   explicitApiKey?: string,
 ): Promise<SemanticChatResult> {
   const apiKey = await resolveApiKey(explicitApiKey);
-  if (!apiKey) {
-    const fallback = answerSessionQuestion(bundle, question);
-    return { ...fallback, mode: 'local' };
-  }
+  const sarvamConfig = resolveSarvamRuntimeConfig(apiKey);
 
   try {
     const [records, queryVector] = await Promise.all([
       ensureSessionEmbeddings(bundle, apiKey),
-      new SarvamEmbeddings({ apiKey }).embedQuery(question),
+      new SarvamEmbeddings(sarvamConfig).embedQuery(question),
     ]);
 
     const ranked = records
@@ -255,7 +253,7 @@ export async function answerSessionQuestionSmart(
       score,
     }));
 
-    const responder = new SarvamChatResponder({ apiKey });
+    const responder = new SarvamChatResponder(sarvamConfig);
     const text = await responder.answer(question, excerpts, bundle.session.title || 'this lecture');
     return {
       text: text || answerSessionQuestion(bundle, question).text,
@@ -277,10 +275,7 @@ export async function answerLibraryQuestionSmart(
   explicitApiKey?: string,
 ): Promise<SemanticChatResult> {
   const apiKey = await resolveApiKey(explicitApiKey);
-  if (!apiKey) {
-    const fallback = await answerLibraryQuestion(question);
-    return { ...fallback, mode: 'local' };
-  }
+  const sarvamConfig = resolveSarvamRuntimeConfig(apiKey);
 
   try {
     const library = await loadVisibleLibrary();
@@ -296,7 +291,7 @@ export async function answerLibraryQuestionSmart(
 
     const [allRecordsNested, queryVector] = await Promise.all([
       Promise.all(bundles.map((b) => ensureSessionEmbeddings(b, apiKey))),
-      new SarvamEmbeddings({ apiKey }).embedQuery(question),
+      new SarvamEmbeddings(sarvamConfig).embedQuery(question),
     ]);
 
     const ranked = allRecordsNested
@@ -317,7 +312,7 @@ export async function answerLibraryQuestionSmart(
       score,
     }));
 
-    const responder = new SarvamChatResponder({ apiKey });
+    const responder = new SarvamChatResponder(sarvamConfig);
     const text = await responder.answer(question, excerpts, 'your lecture library');
     return {
       text: text || (await answerLibraryQuestion(question)).text,

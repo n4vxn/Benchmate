@@ -2,12 +2,30 @@ import {
   ArrowLeft,
   ArrowRight,
   AudioLines,
+  Bell,
+  Compass,
   LayoutDashboard,
   Lock,
+  Menu,
+  Mic,
+  MoreVertical,
   Play,
+  Plus,
+  Puzzle,
   RotateCw,
   Search,
+  Star,
+  Video,
+  X,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface SiteHeaderProps {
   /** The simulated tab URL the "extension" is attached to. */
@@ -21,16 +39,18 @@ interface SiteHeaderProps {
   liveLabel: string | null;
   hasKey: boolean;
   query: string;
+  activeTab?: 'youtube' | 'workspace';
   onQueryChange: (value: string) => void;
   onTogglePanel: () => void;
   onOpenDashboard: () => void;
   onHome: () => void;
+  onStartTour?: () => void;
 }
 
 /**
- * Fake browser chrome (address bar + extension toolbar) above the TubeLab
- * site header. The "Ambient Notes" button top-right is the sandbox's stand-in
- * for the browser toolbar puzzle icon: it opens the real side panel drawer.
+ * Realistic Chrome browser window shell (tab strip, omnibox, Extensions puzzle
+ * dropdown, pinned Benchmate icon, and three-dots menu) above the YouTube-style
+ * dark header. Uses shadcn DropdownMenu and Lucide icons.
  */
 export function SiteHeader({
   url,
@@ -40,95 +60,274 @@ export function SiteHeader({
   liveLabel,
   hasKey,
   query,
+  activeTab = 'youtube',
   onQueryChange,
   onTogglePanel,
   onOpenDashboard,
   onHome,
+  onStartTour,
 }: SiteHeaderProps) {
-  const displayUrl = url.replace(/^https?:\/\//, '');
+  const displayUrl =
+    activeTab === 'workspace'
+      ? 'benchmate://workspace'
+      : url.replace(/^https?:\/\//, '');
+
   return (
     <header className="tb-top">
-      <div className="tb-browserbar">
+      {/* 1. Chrome tab strip */}
+      <div className="tb-tabstrip" role="tablist" aria-label="Browser tabs">
         <div className="tb-traffic" aria-hidden="true">
           <span />
           <span />
           <span />
         </div>
-        <div className="tb-navbtns" aria-hidden="true">
-          <ArrowLeft size={15} />
-          <ArrowRight size={15} />
-          <RotateCw size={13} />
-        </div>
-        <div className="tb-address" title="The tab URL Ambient Notes sees (simulated)">
-          <Lock size={12} aria-hidden="true" />
-          <span className="tb-address-url">{displayUrl}</span>
-          <span className="tb-address-tag">simulated tab</span>
-        </div>
 
-        <span className={`tb-live-chip${listening ? ' is-live' : ''}`} title="Real engine, real MediaRecorder, real IndexedDB — running in this page">
-          <span className="tb-live-dot" aria-hidden="true" />
-          Sandbox · live
-        </span>
-
-        <button type="button" className="tb-dash-btn" onClick={onOpenDashboard} title="Open the real Ambient Notes workspace">
-          <LayoutDashboard size={15} aria-hidden="true" />
-          <span>Dashboard</span>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'youtube'}
+          className={`tb-browser-tab${activeTab === 'youtube' ? ' is-active' : ''}`}
+          onClick={onHome}
+        >
+          <span className="tb-tab-favicon tb-tab-favicon-yt" aria-hidden="true">
+            <Play size={9} fill="currentColor" strokeWidth={0} />
+          </span>
+          <span className="tb-tab-title">YouTube</span>
+          <span className="tb-tab-close" aria-hidden="true">
+            <X size={11} />
+          </span>
         </button>
 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'workspace'}
+          data-tour="workspace-tab"
+          className={`tb-browser-tab${activeTab === 'workspace' ? ' is-active' : ''}`}
+          onClick={onOpenDashboard}
+        >
+          <span className="tb-tab-favicon tb-tab-favicon-bm" aria-hidden="true">
+            <AudioLines size={10} />
+          </span>
+          <span className="tb-tab-title">Benchmate Workspace</span>
+        </button>
+
+        <button
+          type="button"
+          className="tb-newtab-btn"
+          onClick={onHome}
+          aria-label="New tab (returns to YouTube home)"
+          title="Back to YouTube home"
+        >
+          <Plus size={14} />
+        </button>
+
+        <div className="tb-tabstrip-spacer" />
+
+        {onStartTour ? (
+          <button
+            type="button"
+            className="tb-guide-pill"
+            onClick={onStartTour}
+            title="Start a quick optional walkthrough"
+          >
+            <Compass size={12} aria-hidden="true" />
+            <span>Guide</span>
+          </button>
+        ) : null}
+      </div>
+
+      {/* 2. Chrome toolbar / omnibox */}
+      <div className="tb-browserbar">
+        <div className="tb-navbtns" aria-hidden="true">
+          <button type="button" className="tb-icon-btn" onClick={onHome} title="Back">
+            <ArrowLeft size={15} />
+          </button>
+          <button type="button" className="tb-icon-btn" disabled title="Forward">
+            <ArrowRight size={15} />
+          </button>
+          <button type="button" className="tb-icon-btn" onClick={onHome} title="Reload">
+            <RotateCw size={14} />
+          </button>
+        </div>
+
+        <div className="tb-address" title="Simulated Chrome address bar">
+          <Lock size={12} className="tb-address-lock" aria-hidden="true" />
+          <span className="tb-address-url">{displayUrl}</span>
+          <Star size={13} className="tb-address-star" aria-hidden="true" />
+        </div>
+
+        <span
+          className={`tb-live-chip${listening ? ' is-live' : ''}`}
+          title="Real Benchmate engine, MediaRecorder and IndexedDB running in this tab"
+        >
+          <span className="tb-live-dot" aria-hidden="true" />
+          {listening ? (liveLabel ?? 'LIVE') : 'Sandbox'}
+        </span>
+
+        {/* Pinned Extensions toolbar */}
         <div className="tb-ext-wrap">
           <button
             type="button"
             className={`tb-ext-btn${panelOpen ? ' is-active' : ''}${hintVisible ? ' is-hinting' : ''}${listening ? ' is-listening' : ''}`}
             onClick={onTogglePanel}
             aria-pressed={panelOpen}
-            aria-label={panelOpen ? 'Close the Ambient Notes side panel' : 'Open the Ambient Notes side panel'}
-            title="Ambient Notes extension — open the real side panel"
+            aria-label={panelOpen ? 'Close Benchmate side panel' : 'Open Benchmate side panel'}
+            title="Benchmate extension — open side panel"
             data-testid="extension-button"
           >
             <span className="tb-ext-icon" aria-hidden="true">
-              <AudioLines size={18} />
+              <AudioLines size={15} />
             </span>
-            <span className="tb-ext-text">
-              <span className="tb-ext-name">Ambient Notes</span>
-              <span className="tb-ext-sub">{panelOpen ? 'Close side panel' : 'Open side panel'}</span>
-            </span>
+            <span className="tb-ext-name">Benchmate</span>
             {listening ? <span className="tb-ext-badge">{liveLabel ?? 'LIVE'}</span> : null}
           </button>
+
           {hintVisible ? (
             <span className="tb-ext-tip" role="status">
-              Extension: open the side panel
+              Click to open Benchmate
             </span>
           ) : null}
         </div>
+
+        {/* Extensions puzzle dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="tb-icon-btn"
+              data-tour="extensions-menu"
+              aria-label="Extensions menu"
+              title="Extensions"
+            >
+              <Puzzle size={16} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60 rounded-xl border border-zinc-800 bg-[#1f1f1f] text-zinc-100">
+            <DropdownMenuLabel className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+              Extensions
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="bg-zinc-800" />
+            <DropdownMenuItem
+              onClick={onTogglePanel}
+              className="cursor-pointer gap-2.5 rounded-lg py-2 focus:bg-zinc-800 focus:text-white"
+            >
+              <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#d95f33] text-white">
+                <AudioLines size={14} />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[13px] font-medium">Benchmate</span>
+                <span className="text-[11px] text-zinc-400">
+                  {hasKey ? 'Sarvam API key ready' : 'Demo mode available'}
+                </span>
+              </div>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-zinc-800" />
+            <DropdownMenuItem
+              onClick={onOpenDashboard}
+              className="cursor-pointer gap-2 rounded-lg text-[12.5px] focus:bg-zinc-800 focus:text-white"
+            >
+              <LayoutDashboard size={14} />
+              <span>Open Workspace</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Three-dots Chrome menu */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="tb-icon-btn"
+              aria-label="More options"
+              title="Customize and control"
+            >
+              <MoreVertical size={16} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 rounded-xl border border-zinc-800 bg-[#1f1f1f] text-zinc-100">
+            <DropdownMenuItem
+              onClick={onTogglePanel}
+              className="cursor-pointer gap-2 rounded-lg text-[12.5px] focus:bg-zinc-800 focus:text-white"
+            >
+              <AudioLines size={14} />
+              <span>{panelOpen ? 'Close Benchmate panel' : 'Open Benchmate panel'}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={onOpenDashboard}
+              className="cursor-pointer gap-2 rounded-lg text-[12.5px] focus:bg-zinc-800 focus:text-white"
+            >
+              <LayoutDashboard size={14} />
+              <span>Open Workspace</span>
+            </DropdownMenuItem>
+            {onStartTour ? (
+              <>
+                <DropdownMenuSeparator className="bg-zinc-800" />
+                <DropdownMenuItem
+                  onClick={onStartTour}
+                  className="cursor-pointer gap-2 rounded-lg text-[12.5px] focus:bg-zinc-800 focus:text-white"
+                >
+                  <Compass size={14} />
+                  <span>Start quick guide</span>
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      <div className="tb-sitehead">
-        <button type="button" className="tb-brand" onClick={onHome} aria-label="TubeLab home">
-          <span className="tb-brand-mark" aria-hidden="true">
-            <Play size={15} fill="currentColor" />
-          </span>
-          <span className="tb-brand-name">TubeLab</span>
-        </button>
+      {/* 3. YouTube-style dark header */}
+      {activeTab === 'youtube' ? (
+        <div className="tb-sitebar">
+          <div className="tb-yt-left">
+            <button type="button" className="tb-icon-btn" onClick={onHome} aria-label="Menu">
+              <Menu size={19} />
+            </button>
+            <button type="button" className="tb-brand" onClick={onHome} aria-label="YouTube home">
+              <span className="tb-brand-mark" aria-hidden="true">
+                <Play size={12} fill="currentColor" strokeWidth={0} />
+              </span>
+              <span className="tb-brand-name">YouTube</span>
+              <span className="tb-brand-region">IN</span>
+            </button>
+          </div>
 
-        <label className="tb-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Search short lessons"
-            aria-label="Search TubeLab videos"
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </label>
+          <form
+            className="tb-search-wrap"
+            onSubmit={(event) => event.preventDefault()}
+            role="search"
+          >
+            <div className="tb-search">
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => onQueryChange(event.target.value)}
+                placeholder="Search"
+                aria-label="Search videos"
+              />
+              <button type="submit" className="tb-search-submit" aria-label="Search">
+                <Search size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <button type="button" className="tb-mic-btn" aria-label="Search with your voice" title="Voice search">
+              <Mic size={16} />
+            </button>
+          </form>
 
-        <span className="tb-sitehead-note">
-          {hasKey
-            ? 'Sarvam API key saved — real transcription & notes enabled'
-            : 'No key yet — add one in the panel, or use the built-in mock adapters'}
-        </span>
-      </div>
+          <div className="tb-yt-right">
+            <button type="button" className="tb-create-btn" onClick={onOpenDashboard} title="Open Benchmate Workspace">
+              <Video size={15} />
+              <span>Workspace</span>
+            </button>
+            <button type="button" className="tb-icon-btn" aria-label="Notifications" title="Notifications">
+              <Bell size={18} />
+            </button>
+            <button type="button" className="tb-avatar" onClick={onTogglePanel} title="Open Benchmate">
+              B
+            </button>
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

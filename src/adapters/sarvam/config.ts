@@ -6,6 +6,22 @@
  */
 
 export const SARVAM_DEFAULT_BASE_URL = 'https://api.sarvam.ai';
+export const SARVAM_PROXY_BASE_URL = 'https://benchmate-api.naveenov23.workers.dev';
+
+/**
+ * Returns a ready-to-use Sarvam config:
+ * - If the user supplied their own key, calls `api.sarvam.ai` directly.
+ * - Otherwise routes through the Benchmate Cloudflare Worker proxy, which
+ *   injects the server-side `SARVAM_API_KEY` secret so no key is ever needed
+ *   in the browser or extension.
+ */
+export function resolveSarvamRuntimeConfig(apiKey?: string | null): SarvamConfig {
+  const clean = typeof apiKey === 'string' ? apiKey.trim() : '';
+  if (clean) {
+    return { apiKey: clean, baseUrl: SARVAM_DEFAULT_BASE_URL };
+  }
+  return { apiKey: 'proxy', baseUrl: SARVAM_PROXY_BASE_URL };
+}
 
 export interface SarvamConfig {
   /** Sarvam subscription key. Required and non-empty after trimming. */

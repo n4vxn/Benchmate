@@ -1,0 +1,6 @@
+name = "benchmate-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+SARVAM_ORIGIN = "https://api.sarvam.ai"

@@ -6,7 +6,7 @@
   "description": "Listens along with YouTube and web lectures to draft multilingual notes, audio recaps, quizzes, Anki cards, and a knowledge graph.",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "sidePanel", "storage", "activeTab", "scripting"],
-  "host_permissions": ["https://*.youtube.com/*", "https://api.sarvam.ai/*"],
+  "host_permissions": ["https://*.youtube.com/*", "https://api.sarvam.ai/*", "https://benchmate-api.naveenov23.workers.dev/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
