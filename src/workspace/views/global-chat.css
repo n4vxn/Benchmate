@@ -1,0 +1,35 @@
+/*
+ * Global Chat view layout — one calm page holding a library-wide conversation
+ * with the local mock assistant. Chat bubbles, scroller, composer and citation
+ * chips are shadcn primitives composed in components/shared/GlobalChatConversation.
+ */
+
+.global-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 14px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.global-chat > header {
+  flex-wrap: wrap;
+}
+
+/* Conversation container inside the white chat card. */
+.gchat-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (max-width: 820px) {
+  .global-chat {
+    overflow-y: auto;
+    padding-bottom: var(--space-4);
+  }
+}
