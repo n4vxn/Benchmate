@@ -1,0 +1,78 @@
+[
+  {
+    "id": "science-in-hindi",
+    "title": "What Is Science? — A One-Minute Hindi Explainer",
+    "channel": "Koko Junior Kids",
+    "description": "A bright, animated Hindi lesson that introduces what science is and how it helps us ask questions about the world. Spoken in Hindi — a good test for Sarvam's Indic speech models, or for the built-in mock adapters.",
+    "language": "hi",
+    "languageLabel": "Hindi",
+    "durationSec": 80,
+    "file": "/sandbox/videos/science-in-hindi.mp4",
+    "poster": "/sandbox/posters/science-in-hindi.jpg",
+    "sourceUrl": "https://www.youtube.com/watch?v=sCQoJB06GUw",
+    "sourceTitle": "What is Science? 🔬 | What is Science for Kids in Hindi | Fun Learning Video for Children",
+    "uploader": "Koko Junior Kids",
+    "license": "Standard YouTube license (demo clip, attributed)",
+    "clipRangeSec": [
+      0,
+      80
+    ]
+  },
+  {
+    "id": "game-theory-in-one-minute",
+    "title": "Game Theory, Explained in One Minute",
+    "channel": "One Minute Economics",
+    "description": "A fast English explainer on game theory: players, strategies, payoffs and why rational choices can still lead to a prisoner's dilemma. One of the clearest one-minute technical clips on YouTube.",
+    "language": "en",
+    "languageLabel": "English",
+    "durationSec": 80,
+    "file": "/sandbox/videos/game-theory-in-one-minute.mp4",
+    "poster": "/sandbox/posters/game-theory-in-one-minute.jpg",
+    "sourceUrl": "https://www.youtube.com/watch?v=YueJukoFBMU",
+    "sourceTitle": "Game Theory Explained in One Minute",
+    "uploader": "One Minute Economics",
+    "license": "Standard YouTube license (demo clip, attributed)",
+    "clipRangeSec": [
+      0,
+      80
+    ]
+  },
+  {
+    "id": "how-wifi-works",
+    "title": "How Wi-Fi Works — The Science Behind Wireless Internet",
+    "channel": "TeraTech",
+    "description": "An animated English walkthrough of how Wi-Fi turns data into radio waves and back again, covering routers, antennas and frequencies. Plenty of visual changes — good for testing frame capture alongside the audio.",
+    "language": "en",
+    "languageLabel": "English",
+    "durationSec": 80,
+    "file": "/sandbox/videos/how-wifi-works.mp4",
+    "poster": "/sandbox/posters/how-wifi-works.jpg",
+    "sourceUrl": "https://www.youtube.com/watch?v=ggRMv8feuiw",
+    "sourceTitle": "How Wi-Fi Works? 📶 Explained in 3D Animation | The Science Behind Wireless Internet",
+    "uploader": "TeraTech",
+    "license": "Standard YouTube license (demo clip, attributed)",
+    "clipRangeSec": [
+      0,
+      80
+    ]
+  },
+  {
+    "id": "learn-tamil-numbers",
+    "title": "Learn Tamil Numbers 1–10 (Spoken Tamil Lesson)",
+    "channel": "The Tamil Channel",
+    "description": "A calm, whiteboard-style lesson that teaches the Tamil words for the numbers one to ten, with an English-medium explanation. Useful for testing code-mixed Tamil + English speech.",
+    "language": "ta",
+    "languageLabel": "Tamil",
+    "durationSec": 80,
+    "file": "/sandbox/videos/learn-tamil-numbers.mp4",
+    "poster": "/sandbox/posters/learn-tamil-numbers.jpg",
+    "sourceUrl": "https://www.youtube.com/watch?v=U20ZskOF6AM",
+    "sourceTitle": "Learn Tamil through English - Number 1 - 10 | Spoken Tamil",
+    "uploader": "The Tamil Channel",
+    "license": "Standard YouTube license (demo clip, attributed)",
+    "clipRangeSec": [
+      0,
+      80
+    ]
+  }
+]
