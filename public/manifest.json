@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Benchmate",
+  "short_name": "Benchmate",
+  "version": "0.1.0",
+  "description": "Listens along with YouTube and web lectures to draft multilingual notes, audio recaps, quizzes, Anki cards, and a knowledge graph.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "offscreen", "sidePanel", "storage", "activeTab", "scripting"],
+  "host_permissions": ["https://*.youtube.com/*", "https://api.sarvam.ai/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Benchmate side panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
