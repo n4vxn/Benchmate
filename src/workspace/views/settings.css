@@ -1,0 +1,7 @@
+/*
+ * Settings dialog is now composed entirely with shadcn/ui blocks (Card,
+ * Field, InputGroup, Select, ToggleGroup, Switch, Item, ScrollArea, Empty,
+ * Badge, AlertDialog, Button) and Tailwind utilities inside the hosting
+ * DialogContent. No bespoke settings rules are required; kept as an empty
+ * placeholder for the workspace stylesheet structure.
+ */

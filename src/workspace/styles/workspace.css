@@ -1,0 +1,403 @@
+/*
+ * Full-page workspace shell. Layout is composed with shadcn Sidebar blocks and
+ * Tailwind utilities in the components; this file keeps the document reset,
+ * drops the sidebar's hard divider for the warm rail surface, defines the
+ * small live-status indicator used in the top bar, and holds the shared
+ * transitions.dev recipe adaptations for workspace-wide Radix primitives
+ * (route pages, dropdowns, modals, tooltips, toasts, skeleton reveals).
+ */
+
+:root {
+  /* Bridge for beUI's TextShimmer, whose gradient reads these two variables
+   * directly (the shadcn theme bridge only exposes --color-foreground /
+   * --color-muted-foreground). */
+  --foreground: var(--text-primary);
+  --muted-foreground: var(--text-secondary);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+.ws-sidebar-provider {
+  height: 100svh;
+}
+
+/* The sidebar already sits on a warm rail surface; drop its heavy border. */
+.ws-sidebar-provider [data-slot="sidebar-container"][data-side="left"] {
+  border-right-width: 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Live session status dot (top bar dynamic island pill)                      */
+/* -------------------------------------------------------------------------- */
+
+.ws-live-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--text-tertiary);
+}
+
+.ws-live-dot[data-state='LISTENING'] {
+  background: var(--danger);
+  animation: ws-pulse 1.8s ease-in-out infinite;
+}
+
+.ws-live-dot[data-state='PAUSED_BUFFERING'],
+.ws-live-dot[data-state='AD_PAUSED'] {
+  background: var(--warning);
+}
+
+.ws-live-dot[data-state='GENERATING'] {
+  background: var(--accent);
+  animation: ws-pulse 1.4s ease-in-out infinite;
+}
+
+.ws-live-dot[data-state='SAVED'] {
+  background: var(--success);
+}
+
+@keyframes ws-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Route page transitions                                                     */
+/* Adapted from transitions.dev/page-side-by-side: forward slides in from the */
+/* right, back from the left, with the recipe's fade + cross-blur clock. The  */
+/* wrapper is a normal flex child (not absolutely stacked), so each view's    */
+/* own scroll container keeps working inside it.                              */
+/* -------------------------------------------------------------------------- */
+
+.ws-route {
+  --ws-page-x: var(--page-slide-distance);
+}
+
+.ws-route[data-direction='back'] {
+  --ws-page-x: calc(var(--page-slide-distance) * -1);
+}
+
+.ws-route[data-direction='initial'] {
+  --ws-page-x: 0px;
+}
+
+.ws-route[data-animate='true'] {
+  animation: ws-page-in var(--page-slide-dur) var(--page-slide-ease) both;
+}
+
+@keyframes ws-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--ws-page-x) * 1.4));
+    filter: blur(var(--page-blur));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+  }
+}
+
+/* Skeleton-reveal content side (transitions.dev/skeleton-reveal): once data
+ * arrives, content un-blurs + fades in on the reveal clock. */
+.ws-reveal {
+  animation: ws-reveal-in var(--reveal-dur, 400ms) var(--reveal-ease, ease-in-out) both;
+}
+
+@keyframes ws-reveal-in {
+  from {
+    opacity: 0;
+    filter: blur(var(--reveal-blur, 2px));
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Menu dropdown / select (transitions.dev/menu-dropdown)                     */
+/* Radix keeps its own positioning; we only own the origin-aware scale + fade */
+/* + cross-blur on [data-state]. transform-origin follows Radix's trigger.    */
+/* -------------------------------------------------------------------------- */
+
+[data-slot="dropdown-menu-content"][data-state="open"],
+[data-slot="select-content"][data-state="open"] {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, center));
+  animation: ws-menu-in var(--dropdown-open-dur) var(--dropdown-ease) both;
+}
+
+[data-slot="select-content"][data-state="open"] {
+  transform-origin: var(--radix-select-content-transform-origin, center);
+}
+
+[data-slot="dropdown-menu-content"][data-state="closed"],
+[data-slot="select-content"][data-state="closed"] {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, center));
+  animation: ws-menu-out var(--dropdown-close-dur) var(--dropdown-ease) both;
+}
+
+[data-slot="select-content"][data-state="closed"] {
+  transform-origin: var(--radix-select-content-transform-origin, center);
+}
+
+@keyframes ws-menu-in {
+  from {
+    opacity: 0;
+    scale: var(--dropdown-pre-scale);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes ws-menu-out {
+  from {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    scale: var(--dropdown-closing-scale);
+    filter: blur(2px);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Modal dialogs (transitions.dev/modal)                                      */
+/* Dialog + AlertDialog content scale up from centre with a soft cross-blur.  */
+/* `scale` is animated (not `transform`) so Radix / Tailwind's centring       */
+/* translate stays untouched.                                                 */
+/* -------------------------------------------------------------------------- */
+
+[data-slot="dialog-content"][data-state="open"],
+[data-slot="alert-dialog-content"][data-state="open"] {
+  animation: ws-modal-in var(--modal-open-dur) var(--modal-ease) both;
+}
+
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"] {
+  animation: ws-modal-out var(--modal-close-dur) var(--modal-ease) both;
+}
+
+[data-slot="dialog-overlay"][data-state="open"],
+[data-slot="alert-dialog-overlay"][data-state="open"] {
+  animation: ws-overlay-in var(--modal-open-dur) var(--modal-ease) both;
+}
+
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="alert-dialog-overlay"][data-state="closed"] {
+  animation: ws-overlay-out var(--modal-close-dur) var(--modal-ease) both;
+}
+
+@keyframes ws-modal-in {
+  from {
+    opacity: 0;
+    scale: var(--modal-scale);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes ws-modal-out {
+  from {
+    opacity: 1;
+    scale: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    scale: var(--modal-scale-close);
+    filter: blur(3px);
+  }
+}
+
+@keyframes ws-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ws-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tooltips (transitions.dev/tooltip)                                         */
+/* 150ms scale + fade in after a short delay; 50ms instant-feeling out.       */
+/* -------------------------------------------------------------------------- */
+
+[data-slot="tooltip-content"][data-state="delayed-open"],
+[data-slot="tooltip-content"][data-state="instant-open"] {
+  animation: ws-tooltip-in var(--tt-in-dur) var(--tt-in-ease) var(--tt-delay) both;
+}
+
+[data-slot="tooltip-content"][data-state="closed"] {
+  animation: ws-tooltip-out var(--tt-out-dur) var(--tt-out-ease) both;
+}
+
+@keyframes ws-tooltip-in {
+  from {
+    opacity: 0;
+    scale: var(--tt-scale);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes ws-tooltip-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: var(--tt-scale);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Toasts (transitions.dev/toast) — tuned on top of Sonner's own positioning  */
+/* variables so stacking / swipe keep working.                                */
+/* -------------------------------------------------------------------------- */
+
+[data-sonner-toaster] [data-sonner-toast] {
+  scale: var(--toast-scale);
+  filter: blur(var(--toast-blur));
+  transition:
+    transform var(--toast-open) var(--toast-ease),
+    scale var(--toast-open) var(--toast-ease),
+    opacity var(--toast-open) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease),
+    height 320ms var(--toast-ease),
+    box-shadow 200ms ease;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-mounted='true'] {
+  scale: 1;
+  filter: blur(0);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-removed='true'] {
+  scale: var(--toast-scale);
+  filter: blur(var(--toast-blur));
+  transition:
+    transform var(--toast-close) var(--toast-ease),
+    scale var(--toast-close) var(--toast-ease),
+    opacity var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease),
+    height 250ms var(--toast-ease);
+}
+
+[data-sonner-toaster] [data-sonner-toast] > * {
+  transition: opacity var(--toast-open) var(--toast-ease);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Error shake (transitions.dev/error-state-shake)                            */
+/* Reuses the recipe's t-input-shake keyframes + timing variables.            */
+/* -------------------------------------------------------------------------- */
+
+.ws-shake {
+  animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear both;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sliding segmented tabs (transitions.dev/tabs-sliding)                      */
+/* Used on the Graph node-type filter: recipe classes + our warm tokens.      */
+/* -------------------------------------------------------------------------- */
+
+.ws-tabs {
+  height: 36px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface-card);
+  border: 0;
+  /* Hairline ring via shadow (not border) so offsetLeft stays aligned with the pill. */
+  box-shadow: 0 0 0 1px var(--border-default);
+}
+
+.ws-tabs .t-tab {
+  height: 30px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.ws-tabs .t-tab:hover {
+  color: var(--text-primary);
+}
+
+.ws-tabs .t-tab[aria-selected="true"],
+.ws-tabs .t-tab[aria-selected="true"]:hover {
+  color: var(--action-primary-fg);
+}
+
+.ws-tabs .t-tabs-pill {
+  top: 3px;
+  height: 30px;
+  background: var(--action-primary);
+  box-shadow: var(--shadow-soft);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reduced motion                                                             */
+/* -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-live-dot,
+  .ws-route[data-animate='true'],
+  .ws-reveal,
+  .ws-shake,
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"] {
+    animation: none !important;
+  }
+
+  [data-sonner-toaster] [data-sonner-toast] {
+    scale: 1;
+    filter: none;
+  }
+}

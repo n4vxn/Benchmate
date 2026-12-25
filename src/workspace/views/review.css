@@ -1,0 +1,28 @@
+/*
+ * Global Review view layout — active recall across every session's review
+ * questions. Quiz primitives live in QuizRunner (shadcn/ui + Tailwind).
+ */
+
+.review-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--space-6);
+}
+
+.review-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+@media (max-width: 820px) {
+  .review-page {
+    padding-bottom: var(--space-4);
+  }
+}
