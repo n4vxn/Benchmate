@@ -1,0 +1,408 @@
+/*
+ * Design tokens for Ambient Notes for YouTube.
+ *
+ * Values in the "Extracted from Recall HAR" sections come from the frontend CSS
+ * custom properties / theme layer of the reference HAR (index-CNnzRuVB.css):
+ * semantic colour variables (light + `.dark`), font stacks, type steps, radii,
+ * shadows and the kit's layout constants. Backend URLs, auth headers, cookies
+ * and API payloads were intentionally ignored — only visual tokens are reused.
+ *
+ * Re-theme the whole product (side panel + workspace) by changing these values.
+ * `data-theme="light" | "dark"` is set on <html> by each extension page.
+ */
+
+:root {
+  /* ---------------------------------------------------------------------- */
+  /* Raw palette — Recall HAR :root (light)                                  */
+  /* ---------------------------------------------------------------------- */
+  --har-background: #f8f8f9;
+  --har-foreground: #2f383f;
+  --har-card: #ffffff;
+  --har-card-foreground: #2f383f;
+  --har-popover: #ffffff;
+  --har-popover-foreground: #2f383f;
+  --har-primary: #478be0;
+  --har-primary-foreground: #ffffff;
+  --har-secondary: #1c4a70;
+  --har-secondary-foreground: #ffffff;
+  --har-muted: #f0f0f1;
+  --har-muted-foreground: #575e64;
+  --har-accent: #f0f0f1;
+  --har-accent-foreground: #2f383f;
+  --har-destructive: #f15244;
+  --har-destructive-foreground: #ffffff;
+  --har-border: #babec0;
+  --har-input: #babec0;
+  --har-ring: #478be0;
+  --har-sidebar-background: #ffffff;
+  --har-sidebar-foreground: #2f383f;
+  --har-sidebar-primary: #478be0;
+  --har-sidebar-primary-foreground: #ffffff;
+  --har-sidebar-accent: #f0f0f1;
+  --har-sidebar-accent-foreground: #2f383f;
+  --har-sidebar-border: #babec0;
+  --har-brand: #478be0;
+  --har-brand-foreground: #ffffff;
+  --har-brand-active: #2f61a0;
+  --har-highlight: #fef9c3;
+  --har-ai-accent: #478be0;
+  --har-ai-accent-from: #5c98c9;
+  --har-ai-accent-to: #1a3a5c;
+  --har-subtle-foreground: #2f383fd6;
+  --har-tts-reading: #5c98c933;
+  --har-tts-hover: #2f383f0f;
+  --har-shadow-floating:
+    #1010100f 0px 0px 0px 1px,
+    #1010101c 0px 3px 7px,
+    #10101036 0px 9px 25px;
+  --har-radius: 8px;
+
+  /* Content swatches (used for pills, slide badges, topic tags). */
+  --har-bg-gray: #f1f1ef;
+  --har-bg-brown: #ebe5dc;
+  --har-bg-orange: #feebc8;
+  --har-bg-yellow: #fef9c3;
+  --har-bg-green: #ccfbf1;
+  --har-bg-blue: #dbeafe;
+  --har-bg-purple: #f3e8ff;
+  --har-bg-pink: #fce7f3;
+  --har-bg-red: #fee2e2;
+  --har-text-gray: #7b7a74;
+  --har-text-brown: #a26e53;
+  --har-text-orange: #d76e1e;
+  --har-text-yellow: #cd932f;
+  --har-text-green: #277c70;
+  --har-text-blue: #3b6db2;
+  --har-text-purple: #7a44b2;
+  --har-text-pink: #a83e6f;
+  --har-text-red: #be3737;
+
+  /* ---------------------------------------------------------------------- */
+  /* Typography — Recall HAR font stack + MUI-derived type scale             */
+  /* ---------------------------------------------------------------------- */
+  /* Typography — Sarvam Indus-inspired: Inter for UI, Newsreader serif for display headings */
+  --font-sans:
+    "Inter Variable", "Inter", "Helvetica Neue", Helvetica, ui-sans-serif, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-display:
+    "Newsreader Variable", "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia,
+    "Times New Roman", serif;
+  --font-serif: var(--font-display);
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  --text-3xl: 28px;
+  --text-4xl: 34px;
+  --text-5xl: 44px;
+
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+  --leading-loose: 1.75;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+  --tracking-caps: 0.06em;
+
+  /* ---------------------------------------------------------------------- */
+  /* Spacing, radii, motion — HAR radius 8px / radius-2xl 16px / 15ms ease   */
+  /* ---------------------------------------------------------------------- */
+  --space-0: 0px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: var(--har-radius, 8px);
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-full: 9999px;
+
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --transition-base: var(--duration-fast) var(--ease-out);
+
+  /* ---------------------------------------------------------------------- */
+  /* Layout constants — Recall HAR kit: page gap 16, panel 520 / min 400,    */
+  /* header 56, surface radius 16                                            */
+  /* ---------------------------------------------------------------------- */
+  --rail-width: 76px;
+  --topbar-height: 56px;
+  --page-gap: 16px;
+  --surface-radius: 16px;
+  --panel-width: 520px;
+  --panel-width-min: 400px;
+  --panel-width-max: 760px;
+  --page-min-width: 520px;
+  --content-max-width: 1480px;
+  --reading-max-width: 760px;
+
+  /* ---------------------------------------------------------------------- */
+  /* Derived app surfaces (light) — Sarvam Indus-inspired warm white dashboard */
+  /* ---------------------------------------------------------------------- */
+  --color-scheme: light;
+  --bg-app: #faf9f6;
+  --surface-rail: #f5f4ef;
+  --surface-topbar: #fbfaf8;
+  --surface-page: #ffffff;
+  --surface-panel: #fdfcf9;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-popover: #ffffff;
+  --surface-subtle: #f5f4ef;
+  --surface-hover: #f1efe9;
+  --surface-active: #edeae3;
+  --surface-selected: #f3f1eb;
+  --surface-inset: #f8f7f3;
+  --surface-overlay: rgb(28 27 24 / 0.32);
+
+  --border-subtle: #eeece6;
+  --border-default: #e6e3dc;
+  --border-strong: #d7d3ca;
+  --border-focus: #1c1b18;
+
+  --text-primary: #1d1c19;
+  --text-secondary: #6e6b64;
+  --text-tertiary: #9b978e;
+  --text-inverse: #ffffff;
+  --text-on-accent: #ffffff;
+  --text-link: #1d1c19;
+
+  --accent: #d95f33;
+  --accent-hover: #bd4c24;
+  --accent-soft: #fbeae2;
+  --accent-softer: #fdf5f0;
+  --accent-border: #f0cebd;
+  --accent-gradient: linear-gradient(135deg, #f2a77f 0%, #d95f33 100%);
+
+  /* Pill navigation (light): muted inactive pills, black active pill */
+  --segmented-bg: #f1efe9;
+  --segmented-bg-hover: #e9e6df;
+  --segmented-fg: #6e6b64;
+  --segmented-active-bg: #1c1b18;
+  --segmented-active-fg: #ffffff;
+  --action-primary: #1c1b18;
+  --action-primary-hover: #34312c;
+  --action-primary-fg: #ffffff;
+
+  /* Pastel icon tiles & surfaces from the Sarvam dashboard aesthetic */
+  --tile-cream: #f6f0e4;
+  --tile-lavender: #eceef9;
+  --tile-sage: #e9f3e5;
+  --tile-blush: #faebee;
+  --tile-butter: #faf4dd;
+  --tile-sky: #e8f0f7;
+  --tile-peach: #f9e9df;
+  --tile-icon: #2a2824;
+  --sarvam-banner-from: #6c4938;
+  --sarvam-banner-via: #8a5c44;
+  --sarvam-banner-to: #b07e63;
+
+  --success: #2f7b5a;
+  --success-bg: #eaf5ee;
+  --success-border: #cfe6d8;
+  --warning: #a15c1f;
+  --warning-bg: #fbf1df;
+  --warning-border: #f0d9b5;
+  --danger: #c2453d;
+  --danger-bg: #fbeae8;
+  --danger-border: #f2c9c5;
+  --info-bg: #eaf1f9;
+  --info: #2f5d8c;
+
+  --focus-ring: 0 0 0 3px rgb(28 27 24 / 0.12);
+  --shadow-floating: 0 1px 2px rgb(28 27 24 / 0.05), 0 8px 24px rgb(28 27 24 / 0.06);
+  --shadow-card:
+    0 1px 2px rgb(28 27 24 / 0.03),
+    0 10px 28px rgb(28 27 24 / 0.04);
+  --shadow-soft: 0 1px 2px rgb(28 27 24 / 0.04);
+  --shadow-popover:
+    0 0 0 1px rgb(28 27 24 / 0.06),
+    0 6px 16px rgb(28 27 24 / 0.08),
+    0 18px 44px rgb(28 27 24 / 0.12);
+
+  --scrollbar-thumb: rgb(28 27 24 / 0.16);
+  --scrollbar-thumb-hover: rgb(28 27 24 / 0.28);
+  --selection-bg: rgb(217 95 51 / 0.18);
+
+  /* Soft pastel media placeholders */
+  --thumb-indigo: linear-gradient(135deg, #eceef9 0%, #dde2f5 100%);
+  --thumb-teal: linear-gradient(135deg, #e9f3e5 0%, #d6ead0 100%);
+  --thumb-amber: linear-gradient(135deg, #faf4dd 0%, #f4e6bd 100%);
+  --thumb-rose: linear-gradient(135deg, #faebee 0%, #f5d6db 100%);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Raw palette — Recall HAR `.dark` block                                     */
+/* -------------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --har-background: #0c0d12;
+  --har-foreground: #ffffff;
+  --har-card: #1b1c20;
+  --har-card-foreground: #ffffff;
+  --har-popover: #26272d;
+  --har-popover-foreground: #ffffff;
+  --har-primary: #478be0;
+  --har-primary-foreground: #ffffff;
+  --har-secondary: #1c4a70;
+  --har-secondary-foreground: #ffffff;
+  --har-muted: #1e1f25;
+  --har-muted-foreground: #9e9ea0;
+  --har-accent: #ffffff0f;
+  --har-accent-foreground: #ffffff;
+  --har-destructive: #d36e65;
+  --har-destructive-foreground: #ffffff;
+  --har-border: #606063;
+  --har-input: #606063;
+  --har-ring: #478be0;
+  --har-sidebar-background: #1b1c20;
+  --har-sidebar-foreground: #ffffff;
+  --har-sidebar-primary: #478be0;
+  --har-sidebar-primary-foreground: #ffffff;
+  --har-sidebar-accent: #1e1f25;
+  --har-sidebar-accent-foreground: #ffffff;
+  --har-sidebar-border: #606063;
+  --har-brand: #478be0;
+  --har-brand-foreground: #ffffff;
+  --har-brand-active: #6ba5ef;
+  --har-highlight: #594c1a;
+  --har-ai-accent: #478be0;
+  --har-ai-accent-from: #a3c8e8;
+  --har-ai-accent-to: #2f61a0;
+  --har-subtle-foreground: #ffffffcc;
+  --har-tts-reading: #5c98c94d;
+  --har-tts-hover: #ffffff12;
+  --har-shadow-floating:
+    #ffffff08 0px 0px 0px 1px,
+    #ffffff0a 0px 2px 4px,
+    #ffffff0f 0px 6px 12px;
+
+  --har-bg-gray: #37352f;
+  --har-bg-brown: #43382b;
+  --har-bg-orange: #59361a;
+  --har-bg-yellow: #594c1a;
+  --har-bg-green: #194235;
+  --har-bg-blue: #183347;
+  --har-bg-purple: #352647;
+  --har-bg-pink: #452136;
+  --har-bg-red: #491d1d;
+  --har-text-gray: #9a9890;
+  --har-text-brown: #c28f72;
+  --har-text-orange: #f0954a;
+  --har-text-yellow: #e0b256;
+  --har-text-green: #5fc4b4;
+  --har-text-blue: #82aeee;
+  --har-text-purple: #ad83df;
+  --har-text-pink: #e080ac;
+  --har-text-red: #ec8a84;
+
+  --bg-app: var(--har-background);
+  --surface-rail: var(--bg-app);
+  --surface-topbar: var(--har-background);
+  --surface-page: #17181c;
+  --surface-panel: #17181c;
+  --surface-card: var(--har-card);
+  --surface-elevated: #222329;
+  --surface-popover: var(--har-popover);
+  --surface-subtle: #222329;
+  --surface-hover: var(--har-accent);
+  --surface-active: color-mix(in srgb, var(--har-brand) 20%, var(--har-card));
+  --surface-selected: color-mix(in srgb, var(--har-brand) 22%, var(--har-card));
+  --surface-inset: color-mix(in srgb, var(--har-muted) 72%, var(--har-card));
+  --surface-overlay: rgb(0 0 0 / 0.62);
+
+  --border-subtle: color-mix(in srgb, var(--har-border) 28%, transparent);
+  --border-default: color-mix(in srgb, var(--har-border) 42%, transparent);
+  --border-strong: var(--har-border);
+
+  --text-primary: var(--har-foreground);
+  --text-secondary: var(--har-muted-foreground);
+  --text-tertiary: #77787c;
+  --text-inverse: #0c0d12;
+  --text-on-accent: #ffffff;
+  --text-link: #8ab9f2;
+
+  --accent: var(--har-brand);
+  --accent-hover: #6ba5ef;
+  --accent-soft: color-mix(in srgb, var(--har-brand) 22%, transparent);
+  --accent-softer: color-mix(in srgb, var(--har-brand) 13%, transparent);
+  --accent-border: color-mix(in srgb, var(--har-brand) 42%, transparent);
+  --accent-gradient: linear-gradient(135deg, var(--har-ai-accent-from), var(--har-ai-accent-to));
+
+  --segmented-bg: #26272d;
+  --segmented-bg-hover: #303138;
+  --segmented-fg: #d4d4d8;
+  --segmented-active-bg: #f5f5f7;
+  --segmented-active-fg: #14151a;
+  --action-primary: #f5f5f7;
+  --action-primary-hover: #e4e4e7;
+  --action-primary-fg: #14151a;
+
+  --success: #5fc4b4;
+  --success-bg: var(--har-bg-green);
+  --success-border: color-mix(in srgb, var(--success) 32%, transparent);
+  --warning: var(--har-text-yellow);
+  --warning-bg: var(--har-bg-yellow);
+  --warning-border: color-mix(in srgb, var(--warning) 34%, transparent);
+  --danger: var(--har-destructive);
+  --danger-bg: var(--har-bg-red);
+  --danger-border: color-mix(in srgb, var(--danger) 36%, transparent);
+  --info-bg: var(--har-bg-blue);
+  --info: var(--har-text-blue);
+
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--har-ring) 44%, transparent);
+  --shadow-floating: var(--har-shadow-floating);
+  --shadow-card:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 10px 28px rgb(0 0 0 / 0.22);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-popover:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 6px 16px rgb(0 0 0 / 0.42),
+    0 18px 44px rgb(0 0 0 / 0.5);
+
+  --scrollbar-thumb: color-mix(in srgb, var(--har-muted-foreground) 35%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--har-muted-foreground) 55%, transparent);
+  --selection-bg: color-mix(in srgb, var(--har-brand) 38%, transparent);
+
+  --thumb-indigo: linear-gradient(135deg, #1e2a68 0%, #3f7bcc 55%, #9db8e8 100%);
+  --thumb-teal: linear-gradient(135deg, #0b2c29 0%, #277c70 55%, #7bc8ba 100%);
+  --thumb-amber: linear-gradient(135deg, #3f2712 0%, #c26720 55%, #e8bb78 100%);
+  --thumb-rose: linear-gradient(135deg, #3d172b 0%, #a83e6f 55%, #da91b3 100%);
+}
