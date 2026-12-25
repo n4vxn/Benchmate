@@ -215,17 +215,40 @@ export function buildSttSegments(
   return segments;
 }
 
+/**
+ * Normalizes audio MIME types for Sarvam STT: strips `;codecs=...` parameters
+ * (Chrome produces `audio/webm;codecs=opus`, which Sarvam rejects with HTTP 400).
+ */
+export function normalizeAudioMimeForSarvam(raw?: string | null): string {
+  const base = (raw ?? '').split(';')[0]?.trim().toLowerCase() || '';
+  if (base === 'audio/webm' || base === 'video/webm') return 'audio/webm';
+  if (base === 'audio/ogg') return 'audio/ogg';
+  if (base === 'audio/mp4' || base === 'audio/x-m4a') return 'audio/mp4';
+  if (base === 'audio/wav' || base === 'audio/x-wav' || base === 'audio/wave') return 'audio/wav';
+  if (base === 'audio/mpeg' || base === 'audio/mp3') return 'audio/mpeg';
+  return base || 'audio/webm';
+}
+
+function filenameForAudioMime(mime: string): string {
+  if (mime === 'audio/ogg') return 'chunk.ogg';
+  if (mime === 'audio/mp4') return 'chunk.m4a';
+  if (mime === 'audio/wav') return 'chunk.wav';
+  if (mime === 'audio/mpeg') return 'chunk.mp3';
+  return 'chunk.webm';
+}
+
 function appendAudioFile(form: FormData, chunk: AudioChunkRecord): void {
-  const mime = (chunk.mimeType || chunk.blob?.type || 'audio/webm').trim() || 'audio/webm';
+  const mime = normalizeAudioMimeForSarvam(chunk.mimeType || chunk.blob?.type);
+  const filename = filenameForAudioMime(mime);
   if (typeof File !== 'undefined') {
     try {
-      form.append('file', new File([chunk.blob], 'chunk.webm', { type: mime }));
+      form.append('file', new File([chunk.blob], filename, { type: mime }));
       return;
     } catch {
       // Fall through to the filename argument form.
     }
   }
-  form.append('file', chunk.blob, 'chunk.webm');
+  form.append('file', chunk.blob, filename);
 }
 
 function chunkSortNumber(value: unknown): number {

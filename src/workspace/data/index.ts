@@ -41,4 +41,3 @@ export {
 
 export { generateMoreQuiz } from './quiz';
 
-export { seedDemoLibrary } from './demoData';

@@ -6,7 +6,9 @@
  * playable WAV track.
  */
 
+import { mapWithConcurrency } from '../text-helpers';
 import {
+  SarvamApiError,
   bearerJsonHeaders,
   resolveSarvamConfig,
   sarvamFetchJson,
@@ -43,6 +45,9 @@ export interface PodcastRecapResult {
   languageCode: string;
 }
 
+export const MAX_PODCAST_NOTE_CHARS = 24_000;
+export const SARVAM_PODCAST_TTS_CONCURRENCY = 3;
+
 const PODCAST_SYSTEM_PROMPT = `You write short, engaging, natural 2-speaker study recap dialogues based strictly on the provided lecture notes.
 Return ONLY valid JSON with this shape:
 {
@@ -70,14 +75,36 @@ export function parsePodcastScript(rawContent: string, fallbackTitle: string): {
     parsed = null;
   }
 
-  const rawTurns = Array.isArray(parsed?.turns) ? parsed!.turns : [];
+  const normalizeSpeaker = (raw: unknown, index: number): 'tutor' | 'learner' => {
+    const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    if (['learner', 'student', 'guest', 'ritu', 'b', 'speaker2', 'speaker_2'].includes(s)) return 'learner';
+    if (['tutor', 'teacher', 'host', 'aditya', 'a', 'speaker1', 'speaker_1'].includes(s)) return 'tutor';
+    return index % 2 === 0 ? 'tutor' : 'learner';
+  };
+
+  const listCandidate =
+    (Array.isArray(parsed?.turns) ? parsed!.turns : null) ??
+    (Array.isArray(parsed?.dialogue) ? parsed!.dialogue : null) ??
+    (Array.isArray(parsed?.script) ? parsed!.script : null) ??
+    (Array.isArray(parsed?.conversation) ? parsed!.conversation : null) ??
+    [];
+
   const turns: PodcastTurn[] = [];
-  for (const item of rawTurns) {
+  for (let i = 0; i < listCandidate.length; i += 1) {
+    const item = listCandidate[i];
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const text = typeof obj.text === 'string' ? obj.text.replace(/\s+/g, ' ').trim() : '';
+    const rawText =
+      typeof obj.text === 'string'
+        ? obj.text
+        : typeof obj.line === 'string'
+          ? obj.line
+          : typeof obj.content === 'string'
+            ? obj.content
+            : '';
+    const text = rawText.replace(/\s+/g, ' ').trim();
     if (!text) continue;
-    const speaker: 'tutor' | 'learner' = obj.speaker === 'learner' ? 'learner' : 'tutor';
+    const speaker = normalizeSpeaker(obj.speaker ?? obj.role ?? obj.name, i);
     turns.push({
       speaker,
       name: speaker === 'tutor' ? 'Aditya' : 'Ritu',
@@ -86,79 +113,28 @@ export function parsePodcastScript(rawContent: string, fallbackTitle: string): {
     });
   }
 
+  // Fallback parser for plain "Name: line" dialogue text if JSON parsing failed.
+  if (turns.length === 0) {
+    const lines = cleaned.split('\n').map((l) => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const m = /^(?:\*\*)?(Aditya|Ritu|Tutor|Learner|Host|Guest|Student|Teacher|Speaker\s*[12])(?:\*\*)?\s*[:\-]\s*(.+)$/i.exec(line);
+      if (!m) continue;
+      const speaker = normalizeSpeaker(m[1], turns.length);
+      const text = m[2]!.replace(/^["']|["']$/g, '').trim();
+      if (!text) continue;
+      turns.push({
+        speaker,
+        name: speaker === 'tutor' ? 'Aditya' : 'Ritu',
+        voice: speaker === 'tutor' ? BULBUL_V3_SPEAKERS.tutor : BULBUL_V3_SPEAKERS.learner,
+        text,
+      });
+    }
+  }
+
   const title = typeof parsed?.title === 'string' && parsed.title.trim()
     ? parsed.title.trim()
     : `${fallbackTitle} — Quick Recap`;
   return { title, turns };
-}
-
-/** Deterministic offline fallback script when Sarvam-105B is unavailable. */
-export function buildLocalPodcastScript(title: string, noteMarkdown: string): { title: string; turns: PodcastTurn[] } {
-  const bullets = noteMarkdown
-    .replace(/^#{1,6}\s+/gm, '')
-    .split('\n')
-    .map((line) => line.replace(/^[-*+\d.)>\s]+/, '').replace(/[*_`]/g, '').trim())
-    .filter((line) => line.length >= 25 && line.length <= 220)
-    .slice(0, 4);
-
-  const core = bullets.length > 0 ? bullets : [
-    `${title} covered the core mental model and key takeaways you buffered.`,
-    `Reviewing the quiz cards right after helps lock the main concepts into memory.`,
-  ];
-
-  const turns: PodcastTurn[] = [
-    {
-      speaker: 'learner',
-      name: 'Ritu',
-      voice: BULBUL_V3_SPEAKERS.learner,
-      text: `Hey, give me the quick recap of ${title} before I move on.`,
-    },
-    {
-      speaker: 'tutor',
-      name: 'Aditya',
-      voice: BULBUL_V3_SPEAKERS.tutor,
-      text: `Sure. The biggest idea first: ${core[0]}`,
-    },
-  ];
-
-  if (core[1]) {
-    turns.push({
-      speaker: 'learner',
-      name: 'Ritu',
-      voice: BULBUL_V3_SPEAKERS.learner,
-      text: `Got it. What else stood out?`,
-    });
-    turns.push({
-      speaker: 'tutor',
-      name: 'Aditya',
-      voice: BULBUL_V3_SPEAKERS.tutor,
-      text: core[1],
-    });
-  }
-
-  if (core[2]) {
-    turns.push({
-      speaker: 'learner',
-      name: 'Ritu',
-      voice: BULBUL_V3_SPEAKERS.learner,
-      text: `And how should I think about applying that?`,
-    });
-    turns.push({
-      speaker: 'tutor',
-      name: 'Aditya',
-      voice: BULBUL_V3_SPEAKERS.tutor,
-      text: core[2],
-    });
-  }
-
-  turns.push({
-    speaker: 'learner',
-    name: 'Ritu',
-    voice: BULBUL_V3_SPEAKERS.learner,
-    text: `That makes a lot more sense now. Ready for the quiz cards!`,
-  });
-
-  return { title: `${title} — Quick Recap`, turns };
 }
 
 export class SarvamPodcastGenerator {
@@ -174,7 +150,11 @@ export class SarvamPodcastGenerator {
 
   async generateScript(title: string, noteMarkdown: string, languageCode?: string): Promise<{ title: string; turns: PodcastTurn[]; languageCode: string }> {
     const resolvedLang = resolveTtsLanguageCode(languageCode);
-    const trimmedNotes = noteMarkdown.slice(0, 6000);
+    const notes = typeof noteMarkdown === 'string' ? noteMarkdown.trim() : '';
+    if (!notes) {
+      throw new SarvamApiError('There are no notes to turn into a recap yet.', { status: 0, retryable: false });
+    }
+    const trimmedNotes = notes.slice(0, MAX_PODCAST_NOTE_CHARS);
     const userPrompt = `Lecture title: ${title}
 Language code to write dialogue in: ${resolvedLang}
 Lecture notes:
@@ -188,9 +168,9 @@ ${trimmedNotes}`;
         headers: bearerJsonHeaders(this.config.apiKey),
         body: JSON.stringify({
           model: SARVAM_NOTE_MODEL,
-          reasoning_effort: null,
-          temperature: 0.6,
-          max_tokens: 1024,
+          reasoning_effort: 'low',
+          temperature: 0.5,
+          max_tokens: 4096,
           messages: [
             { role: 'system', content: PODCAST_SYSTEM_PROMPT },
             { role: 'user', content: userPrompt },
@@ -203,8 +183,10 @@ ${trimmedNotes}`;
     const content = extractAssistantContent(response);
     const parsed = parsePodcastScript(content, title);
     if (parsed.turns.length === 0) {
-      const fallback = buildLocalPodcastScript(title, noteMarkdown);
-      return { ...fallback, languageCode: resolvedLang };
+      throw new SarvamApiError('The recap service returned an empty conversation. Try again in a moment.', {
+        status: 0,
+        retryable: true,
+      });
     }
     return { ...parsed, languageCode: resolvedLang };
   }
@@ -216,15 +198,20 @@ ${trimmedNotes}`;
       languageCode,
     );
 
-    const wavParts: Uint8Array[] = [];
-    for (const turn of turns) {
-      const synthesized = await this.tts.synthesize(turn.text, {
+    const synthesized = await mapWithConcurrency(turns, SARVAM_PODCAST_TTS_CONCURRENCY, (turn) =>
+      this.tts.synthesize(turn.text, {
         languageCode: resolvedLang,
         speaker: turn.voice,
         pace: 1.02,
         sampleRate: SARVAM_TTS_SAMPLE_RATE,
+      }),
+    );
+    const wavParts = synthesized.map((part) => part.wavBytes).filter((part) => part.length > 0);
+    if (wavParts.length === 0) {
+      throw new SarvamApiError('The recap audio came back empty. Try again in a moment.', {
+        status: 0,
+        retryable: true,
       });
-      wavParts.push(synthesized.wavBytes);
     }
 
     const wavBytes = concatWavBuffers(wavParts, 260, SARVAM_TTS_SAMPLE_RATE);

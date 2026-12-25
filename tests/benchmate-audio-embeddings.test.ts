@@ -4,7 +4,6 @@ import {
   SarvamEmbeddings,
   SarvamPodcastGenerator,
   SarvamTts,
-  buildLocalPodcastScript,
   concatWavBuffers,
   cosineSimilarity,
   formatEmbeddingInput,
@@ -133,8 +132,6 @@ describe('SarvamPodcastGenerator & SarvamChatResponder', () => {
     expect(parsed.turns[0]?.voice).toBe('aditya');
     expect(parsed.turns[1]?.voice).toBe('ritu');
 
-    const local = buildLocalPodcastScript('WiFi', '- WiFi sends data over 2.4 GHz and 5 GHz radio bands cleanly.');
-    expect(local.turns.length).toBeGreaterThanOrEqual(3);
   });
 
   it('generates a two-voice podcast WAV and grounded RAG chat answer', async () => {

@@ -19,7 +19,7 @@ import {
   Trash,
   User,
 } from '@phosphor-icons/react';
-import { generateSpeechTrack, speakWithBrowser, stopBrowserSpeech } from '../../lib/audio';
+import { generateSpeechTrack } from '../../lib/audio';
 import { VoiceMicButton } from './VoiceMicButton';
 import type { ChatCitation, ChatMessage } from '../../data/types';
 import { formatTimestamp } from '../../../shared/format';
@@ -351,7 +351,6 @@ export function ChatConversation({
     }
     audioDisposeRef.current?.();
     audioDisposeRef.current = null;
-    stopBrowserSpeech();
     setSpeakingId(null);
   }, []);
 
@@ -367,21 +366,16 @@ export function ChatConversation({
       setSpeakingId(id);
       try {
         const track = await generateSpeechTrack(text);
-        if (track.url) {
-          audioDisposeRef.current = track.dispose;
-          const audio = new Audio(track.url);
-          audioRef.current = audio;
-          audio.onended = () => stopSpeaking();
-          audio.onerror = () => stopSpeaking();
-          await audio.play();
-        } else {
-          speakWithBrowser(text, track.languageCode, {
-            onEnd: () => setSpeakingId(null),
-            onError: () => setSpeakingId(null),
-          });
-        }
+        audioDisposeRef.current = track.dispose;
+        const audio = new Audio(track.url);
+        audioRef.current = audio;
+        audio.onended = () => stopSpeaking();
+        audio.onerror = () => stopSpeaking();
+        await audio.play();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Could not read answer aloud.');
+        toast.error(error instanceof Error ? error.message : 'Could not read answer aloud.', {
+          duration: 6500,
+        });
         setSpeakingId(null);
       }
     },
@@ -535,9 +529,10 @@ export function ChatConversation({
           }),
         ]);
         if (requestRef.current !== token) return;
-        const answerText =
-          (result?.text ?? '').trim() ||
-          "I couldn't find anything about that in the local transcript and notes yet. Try rephrasing the question.";
+        const answerText = (result?.text ?? '').trim();
+        if (!answerText) {
+          throw new Error('The answer came back empty. Please try asking again in a moment.');
+        }
         const citations = result?.citations ?? [];
 
         let storedAnswer: ChatMessage = {
@@ -575,34 +570,18 @@ export function ChatConversation({
             current && current.id === finalId ? { id: finalId, state: 'done' } : current,
           );
         }, durationMs + 320);
-      } catch {
+      } catch (error) {
         if (requestRef.current !== token) return;
-        const fallbackText =
-          'Sorry — something went wrong while answering locally. Please try again.';
-        let storedAnswer: ChatMessage = { id: answerId, role: 'assistant', text: fallbackText };
-        if (persistence) {
-          try {
-            storedAnswer = await persistence.saveAssistant(fallbackText, []);
-          } catch {
-            /* Keep the local error bubble if persisting fails. */
-          }
-        }
-        if (requestRef.current !== token) return;
-        const finalId = storedAnswer.id;
+        const detail = error instanceof Error ? error.message : 'Something went wrong while answering.';
+        const errorText = `Couldn't answer that: ${detail}`;
+        toast.error(errorText, { duration: 6500 });
         setMessages((previous) =>
           previous.map((message) =>
-            message.id === answerId ? { ...storedAnswer, pending: false } : message,
+            message.id === answerId ? { ...message, text: errorText, pending: false } : message,
           ),
         );
-        setStreamingId(finalId);
-        setAnswerState({ id: finalId, state: 'writing' });
-        later(() => {
-          if (requestRef.current !== token) return;
-          setStreamingId((current) => (current === finalId ? null : current));
-          setAnswerState((current) =>
-            current && current.id === finalId ? { id: finalId, state: 'done' } : current,
-          );
-        }, 900);
+        setStreamingId(null);
+        setAnswerState(null);
       } finally {
         if (requestRef.current === token) setPending(false);
       }

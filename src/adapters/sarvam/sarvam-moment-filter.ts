@@ -2,11 +2,12 @@
  * SarvamMomentFilter — real moment filtering through Sarvam Prism
  * (`POST /v2/systemone`).
  *
- * Every segment is classified sequentially with three Prism questions
- * (filler/ad probability, frame-capture probability, instructional choice).
- * Failures are contained per segment: failed segments fall back to the local
- * mock heuristics, and an auth failure on the very first call skips the network
- * for all remaining segments.
+ * Every segment is classified with three Prism questions (filler/ad
+ * probability, frame-capture probability, instructional choice). Short clips
+ * send one request per segment; long lectures group consecutive segments into
+ * small windows so an hour-long recording stays within a sensible call budget.
+ * Requests run with bounded concurrency and retry transient failures; any
+ * remaining failure throws so the learner sees an explicit error.
  */
 
 import { clamp } from '../../shared/format';
@@ -17,8 +18,7 @@ import type {
   MomentFilterResult,
   TranscriptSegment,
 } from '../types';
-import { buildMockMomentDecisions, evaluateMoment } from '../mock/mock-moment-filter';
-import { startsWithFillerCue } from '../mock/mock-fixtures';
+import { mapWithConcurrency, startsWithFillerCue } from '../text-helpers';
 import {
   isRecord,
   resolveSarvamConfig,
@@ -32,6 +32,12 @@ import {
 export const SARVAM_MOMENT_FILTER_PROVIDER = 'sarvam-prism';
 export const SARVAM_PRISM_MODEL = 'sarvam-prism';
 export const SARVAM_PRISM_PATH = '/v2/systemone';
+/** Segments are classified one-by-one up to this count; longer lectures use grouped windows. */
+export const SARVAM_PRISM_SINGLE_SEGMENT_LIMIT = 60;
+/** Consecutive segments grouped per Prism request for long lectures. */
+export const SARVAM_PRISM_WINDOW_SEGMENTS = 3;
+export const SARVAM_PRISM_WINDOW_MAX_CHARS = 900;
+export const SARVAM_PRISM_MAX_CONCURRENCY = 4;
 
 // Convenience re-exports for callers that import this module directly.
 export { SarvamApiError, type SarvamConfig } from './config';
@@ -176,37 +182,58 @@ export class SarvamMomentFilter implements MomentFilterAdapter {
 
   async filter(input: MomentFilterInput): Promise<MomentFilterResult> {
     const segments = Array.isArray(input?.segments) ? input.segments : [];
-    const decisions: MomentDecision[] = [];
+    if (segments.length === 0) return buildResult([], this.provider);
     const headers = subscriptionHeaders(this.config.apiKey, { 'Content-Type': 'application/json' });
 
-    for (let index = 0; index < segments.length; index += 1) {
-      const segment = segments[index];
-      try {
-        const response = await sarvamFetchJson<unknown>(
-          this.config,
-          SARVAM_PRISM_PATH,
-          {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(buildPrismRequestBody(segment.text)),
-          },
-          `Sarvam Prism (${segment.id})`,
-        );
-        if (!isRecord(response)) {
-          throw new SarvamApiError('Sarvam Prism returned a malformed response', { status: 0, retryable: false });
+    const windows: TranscriptSegment[][] = [];
+    if (segments.length <= SARVAM_PRISM_SINGLE_SEGMENT_LIMIT) {
+      for (const segment of segments) windows.push([segment]);
+    } else {
+      let current: TranscriptSegment[] = [];
+      let currentChars = 0;
+      for (const segment of segments) {
+        const length = Math.min(600, (segment.text ?? '').trim().length) + 1;
+        if (
+          current.length > 0 &&
+          (current.length >= SARVAM_PRISM_WINDOW_SEGMENTS ||
+            currentChars + length > SARVAM_PRISM_WINDOW_MAX_CHARS)
+        ) {
+          windows.push(current);
+          current = [];
+          currentChars = 0;
         }
-        decisions.push(buildPrismDecision(segment, response));
-      } catch (error) {
-        // Auth failure on the first call: stop hammering the API, use mocks for everything.
-        if (index === 0 && error instanceof SarvamApiError && (error.status === 401 || error.status === 403)) {
-          return buildResult(buildMockMomentDecisions(segments), this.provider);
-        }
-        const fallback = buildMockMomentDecisions([segment]);
-        decisions.push(fallback[0] ?? evaluateMoment(segment));
+        current.push(segment);
+        currentChars += length;
       }
+      if (current.length > 0) windows.push(current);
     }
 
-    return buildResult(decisions, this.provider);
+    const grouped = await mapWithConcurrency(windows, SARVAM_PRISM_MAX_CONCURRENCY, async (window) => {
+      const state = window
+        .map((segment) => (segment.text ?? '').trim().slice(0, 600))
+        .filter(Boolean)
+        .join('\n');
+      const label =
+        window.length === 1
+          ? `Sarvam Prism (${window[0]!.id})`
+          : `Sarvam Prism (${window[0]!.id} +${window.length - 1})`;
+      const response = await sarvamFetchJson<unknown>(
+        this.config,
+        SARVAM_PRISM_PATH,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(buildPrismRequestBody(state)),
+        },
+        label,
+      );
+      if (!isRecord(response)) {
+        throw new SarvamApiError('Sarvam Prism returned a malformed response', { status: 0, retryable: false });
+      }
+      return window.map((segment) => buildPrismDecision(segment, response));
+    });
+
+    return buildResult(grouped.flat(), this.provider);
   }
 }
 

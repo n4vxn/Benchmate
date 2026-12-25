@@ -53,7 +53,7 @@ export function LiveControls({ settings, onAudioMode, onNoteLanguage }: LiveCont
   const chips: ToolChipItem[] = [
     {
       id: 'transcription',
-      label: settings.liveAppend ? 'Rolling transcription' : 'Batch transcription',
+      label: settings.liveAppend ? 'Live listening' : 'Draft on pause',
       icon: <Waveform size={12} weight="duotone" aria-hidden="true" />,
       state: settings.liveAppend ? 'active' : 'idle',
     },
@@ -65,7 +65,7 @@ export function LiveControls({ settings, onAudioMode, onNoteLanguage }: LiveCont
     },
     {
       id: 'engine',
-      label: liveKey ? 'Sarvam live' : 'Local mock',
+      label: liveKey ? 'Sarvam live' : 'Sarvam AI',
       icon: liveKey ? (
         <Sparkle size={12} weight="duotone" aria-hidden="true" />
       ) : (

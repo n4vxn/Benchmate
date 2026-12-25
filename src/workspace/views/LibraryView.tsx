@@ -8,7 +8,6 @@ import {
   PencilSimple,
   Play,
   Playlist as PlaylistIcon,
-  Sparkle,
   Trash,
   Video,
   Warning,
@@ -98,9 +97,7 @@ export interface LibraryViewProps {
   library: LibraryData | null;
   loading: boolean;
   error: string | null;
-  seeding: boolean;
   onOpenSession: (sessionId: string, tab?: SessionTab) => void;
-  onSeedDemo: () => void | Promise<void>;
   onRefresh: () => void | Promise<void>;
 }
 
@@ -391,38 +388,6 @@ function LibrarySkeleton() {
   );
 }
 
-interface SeedButtonProps {
-  seeding: boolean;
-  onSeedDemo: () => void | Promise<void>;
-}
-
-function SeedButton({ seeding, onSeedDemo }: SeedButtonProps) {
-  return (
-    <Magnetic strength={0.28} className="inline-flex">
-      <Button
-        type="button"
-        variant="default"
-        size="lg"
-        onClick={() => void onSeedDemo()}
-        disabled={seeding}
-        className="px-6"
-      >
-        {seeding ? (
-          <>
-            <Spinner className="size-4" aria-hidden="true" />
-            <TextShimmer duration={1.8}>Loading sample…</TextShimmer>
-          </>
-        ) : (
-          <>
-            <Sparkle weight="fill" aria-hidden="true" />
-            Load sample library
-          </>
-        )}
-      </Button>
-    </Magnetic>
-  );
-}
-
 /* -------------------------------------------------------------------------- */
 /* Library view                                                               */
 /* -------------------------------------------------------------------------- */
@@ -431,9 +396,7 @@ export function LibraryView({
   library,
   loading,
   error,
-  seeding,
   onOpenSession,
-  onSeedDemo,
   onRefresh,
 }: LibraryViewProps) {
   const [query, setQuery] = useState('');
@@ -697,12 +660,6 @@ export function LibraryView({
             automatically.
           </EmptyDescription>
         </EmptyHeader>
-        <EmptyContent className="max-w-md gap-3">
-          <SeedButton seeding={seeding} onSeedDemo={onSeedDemo} />
-          <p className="text-xs leading-relaxed text-[var(--text-tertiary)]">
-            Or load the sample library to explore notes, playlists and review questions.
-          </p>
-        </EmptyContent>
       </Empty>
     );
   } else {

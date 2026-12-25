@@ -77,8 +77,8 @@ import {
 } from '../shared/youtube-url';
 import { readJpegDataUrlDimensions } from '../content/data-url';
 import {
+  SarvamApiError,
   buildKeyterms,
-  createAdapters,
   createAdaptersForSettings,
   type AdapterRegistry,
   type GeneratedNoteDraft,
@@ -394,7 +394,7 @@ export class Engine {
     this.settingsExplicit = options.settings !== undefined;
     this.useSettingsAdapters = options.useSettingsAdapters ?? explicitAdapters === undefined;
     this.pauseThresholdOverride = options.pauseThresholdMs;
-    this.adapters = explicitAdapters ?? (this.useSettingsAdapters ? this.buildSettingsAdapters(this.settings) : createAdapters());
+    this.adapters = explicitAdapters ?? this.buildSettingsAdapters(this.settings);
     const threshold = options.visibilityThresholdSeconds;
     this.visibilityThresholdSeconds =
       typeof threshold === 'number' && Number.isFinite(threshold)
@@ -405,18 +405,13 @@ export class Engine {
 
   /* ------------------------------ Settings ------------------------------- */
 
-  /** Creates real Sarvam adapters when an API key is configured, mocks otherwise. */
+  /** Builds the real Sarvam adapters for the current settings; failures surface loudly. */
   private buildSettingsAdapters(settings: AppSettings): AdapterRegistry {
     try {
       return createAdaptersForSettings(settings.apiKey);
     } catch (error) {
-      this.addLog(
-        'adapters',
-        'warn',
-        'Could not build adapters from settings — falling back to mock adapters',
-        errorMessage(error),
-      );
-      return createAdapters();
+      this.addLog('adapters', 'error', 'Could not initialize the Sarvam service', errorMessage(error));
+      throw error;
     }
   }
 
@@ -472,7 +467,7 @@ export class Engine {
       this.addLog('background', 'info', 'Auto-draft set to manual — pending auto-draft timer cancelled');
     }
 
-    const apiMode = normalized.apiKey.length > 0 ? 'Sarvam API key configured' : 'mock adapters (no API key)';
+    const apiMode = normalized.apiKey.length > 0 ? 'direct Sarvam connection' : 'Benchmate service (no key needed)';
     this.addLog(
       'background',
       'info',
@@ -1113,6 +1108,12 @@ export class Engine {
     // call waits for any in-flight rolling work, then transcribes missing chunks
     // one by one so a single failure never fails the whole draft.
     const transcription = await this.collectTranscription(task);
+    if (transcription.segments.length === 0) {
+      throw new SarvamApiError('No speech was transcribed for this session yet. Play a little more, then try again.', {
+        status: 0,
+        retryable: false,
+      });
+    }
     const filterResult = await adapters.momentFilter.filter({
       segments: transcription.segments,
       metadata: task.video,
@@ -1139,16 +1140,18 @@ export class Engine {
     const targetBase = baseLanguageCode(targetNoteLanguage);
     const needsTranslation = sourceBase.length > 0 && targetBase.length > 0 && sourceBase !== targetBase;
 
-    // Contract with the synthesizer: it writes in `session.noteLanguage`. When a
-    // translation step follows, ask for the source language so the draft is in
-    // the spoken language and the engine translates the markdown once, below.
+    const synthesizerProvider = adapters.synthesizer.provider;
+    // Sarvam-105B writes every supported language directly, so it is asked for
+    // the target language and no translation pass runs. Other synthesizers are
+    // asked for the spoken language and the engine translates the markdown once.
+    const synthesizedBySarvam105b = synthesizerProvider.toLowerCase().includes('sarvam-105b');
+    const willTranslate = needsTranslation && !synthesizedBySarvam105b;
     const synthSession: SessionRecord = {
       ...task.session,
       detectedLanguage: sourceLanguage,
-      noteLanguage: needsTranslation ? sourceLanguage : targetNoteLanguage,
+      noteLanguage: willTranslate ? sourceLanguage : targetNoteLanguage,
     };
 
-    const synthesizerProvider = adapters.synthesizer.provider;
     const draft = await adapters.synthesizer.synthesize({
       metadata: task.video,
       playlist:
@@ -1174,6 +1177,12 @@ export class Engine {
     });
 
     let finalMarkdown = typeof draft.contentMarkdown === 'string' ? draft.contentMarkdown : '';
+    if (!finalMarkdown.trim()) {
+      throw new SarvamApiError('The note service returned an empty note. Try regenerating in a moment.', {
+        status: 0,
+        retryable: true,
+      });
+    }
     let finalLanguage = targetNoteLanguage;
     let translationSource: TranslationSource | null = null;
     let translatorProvider: string | null = null;
@@ -1186,45 +1195,53 @@ export class Engine {
       translationSource = draft.translationSource === 'mayura' ? 'mayura' : 'sarvam-translate';
       translatorProvider = translationSource;
       finalLanguage = targetNoteLanguage;
-    } else if (needsTranslation) {
-      if (translator && translator.provider !== 'mock-translator') {
-        try {
-          const translated = await translator.translateMarkdown({
-            markdown: finalMarkdown,
-            sourceLanguageCode: sourceLanguage,
-            targetLanguageCode: targetNoteLanguage,
-            preferredModel: 'auto',
-          });
-          if (translated.provider === 'mayura' || translated.provider === 'sarvam-translate') {
-            if (typeof translated.markdown === 'string' && translated.markdown.length > 0) {
-              finalMarkdown = translated.markdown;
-            }
-            translationSource = translated.provider;
-            translatorProvider = translated.provider;
-          } else {
-            // Identity/mock translator: keep the draft, but never claim a translation.
-            translationSource = null;
-          }
-          finalLanguage = targetNoteLanguage;
-        } catch (error) {
-          this.addLog(
-            'adapters',
-            'warn',
-            `Translation to ${targetNoteLanguage} failed — saving the ${sourceLanguage} draft instead`,
-            errorMessage(error),
-          );
-          finalLanguage = sourceLanguage;
-          translationSource = null;
-        }
-      } else {
-        // Mock pipeline (no API key): the identity translator is skipped; the
-        // draft stays as written and is not labelled as translated.
-        translationSource = null;
+    } else if (willTranslate) {
+      if (translator.provider === 'mock-translator') {
+        throw new SarvamApiError('Translation is not available right now. Try again in a moment.', {
+          status: 0,
+          retryable: false,
+        });
+      }
+      let translated: Awaited<ReturnType<typeof translator.translateMarkdown>>;
+      try {
+        translated = await translator.translateMarkdown({
+          markdown: finalMarkdown,
+          sourceLanguageCode: sourceLanguage,
+          targetLanguageCode: targetNoteLanguage,
+          preferredModel: 'auto',
+        });
+      } catch (error) {
+        this.addLog(
+          'adapters',
+          'error',
+          `Translation to ${targetNoteLanguage} failed`,
+          errorMessage(error),
+        );
+        throw new SarvamApiError(
+          `Could not translate the note to the selected language: ${errorMessage(error)}`,
+          { status: 0, retryable: false },
+        );
+      }
+      if (
+        (translated.provider === 'mayura' || translated.provider === 'sarvam-translate') &&
+        typeof translated.markdown === 'string' &&
+        translated.markdown.trim().length > 0
+      ) {
+        finalMarkdown = translated.markdown;
+        translationSource = translated.provider;
+        translatorProvider = translated.provider;
         finalLanguage = targetNoteLanguage;
+      } else {
+        throw new SarvamApiError('The translation service returned an empty note. Try again in a moment.', {
+          status: 0,
+          retryable: false,
+        });
       }
     } else {
       finalLanguage = targetNoteLanguage;
-      translationSource = draft.translationSource ?? (synthesizerProvider.toLowerCase().includes('sarvam') ? 'sarvam-105b' : null);
+      translationSource =
+        draft.translationSource ??
+        (synthesizedBySarvam105b || synthesizerProvider.toLowerCase().includes('sarvam') ? 'sarvam-105b' : null);
     }
 
     const providerParts = [

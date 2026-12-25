@@ -11,6 +11,7 @@
 import { AUTO_FRAME_MATCH_WINDOW_SECONDS } from '../../shared/constants';
 import { clamp, formatDurationWords, formatTimestamp } from '../../shared/format';
 import { deriveConceptsFromMarkdown, normalizeConcepts } from '../../shared/graph';
+import { sampleEvenly } from '../text-helpers';
 import { UNKNOWN_CHANNEL_NAME, UNKNOWN_VIDEO_TITLE } from '../../shared/types';
 import type { QuizQuestionDraft, ReviewQuestion, TimelineEntry } from '../../shared/types';
 import { buildKeyterms, isKeytermStopword } from '../keyterms';
@@ -32,6 +33,8 @@ import {
   truncateAtWord,
 } from './mock-fixtures';
 
+export { sampleEvenly };
+
 export const MOCK_NOTE_SYNTHESIZER_PROVIDER = 'mock-note-synthesizer';
 
 const MAX_TAKEAWAY_BULLETS = 6;
@@ -48,28 +51,6 @@ const LEADING_CONNECTOR = /^(?:and|but|so|now|then|next|okay|ok|right|well)\b[\s
 /* -------------------------------------------------------------------------- */
 /* Pure helpers (exported for tests)                                          */
 /* -------------------------------------------------------------------------- */
-
-/**
- * Picks up to `max` items spread evenly across the list so the first, middle
- * and last items are represented. Never returns duplicates; never mutates input.
- */
-export function sampleEvenly<T>(items: readonly T[], max: number): T[] {
-  const limit = Math.max(0, Math.floor(finiteNumber(max, 0)));
-  if (limit === 0 || items.length === 0) return [];
-  if (items.length <= limit) return items.slice();
-  if (limit === 1) return [items[0]];
-
-  const lastIndex = items.length - 1;
-  const result: T[] = [];
-  let previous = -1;
-  for (let i = 0; i < limit; i += 1) {
-    const index = Math.round((i * lastIndex) / (limit - 1));
-    if (index === previous) continue;
-    previous = index;
-    result.push(items[index]);
-  }
-  return result;
-}
 
 /** Derives a concise, readable sentence from raw segment or decision text. */
 export function conciseTakeaway(text: unknown, maxLength = TIMELINE_TEXT_MAX_CHARS): string {

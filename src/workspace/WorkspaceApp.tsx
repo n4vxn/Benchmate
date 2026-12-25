@@ -7,7 +7,7 @@ import { deleteSession, renameSession } from '../storage/repository';
 import { sendBackgroundCommand } from '../shared/messaging';
 import type { EngineSnapshot, ExportFormat, LibraryData } from '../shared/types';
 import { errorMessage, triggerDownload } from '../shared/ui-utils';
-import { loadSessionBundle, loadVisibleLibrary, seedDemoLibrary } from './data';
+import { loadSessionBundle, loadVisibleLibrary } from './data';
 import type { SessionBundle } from './data/types';
 import { WorkspaceSidebar, type RecentSessionEntry, type WorkspaceSection } from './layout/WorkspaceSidebar';
 import { TopBar, type RecentUpdateEntry, type SessionLayout } from './layout/TopBar';
@@ -159,8 +159,6 @@ export function WorkspaceApp() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
   const [sessionLayout, setSessionLayout] = useState<SessionLayout>(readSessionLayout);
-  const [seeding, setSeeding] = useState(false);
-  const seedingRef = useRef(false);
   const clearingRef = useRef(false);
 
   const activeSessionId = route.path === 'session' ? route.sessionId : null;
@@ -408,24 +406,6 @@ export function WorkspaceApp() {
     }
   }, [activeSessionId, reloadLibrary]);
 
-  const handleSeedDemo = useCallback(async (): Promise<void> => {
-    if (seedingRef.current) return;
-    seedingRef.current = true;
-    setSeeding(true);
-    try {
-      const seeded = await seedDemoLibrary();
-      if (seeded) toast.success('Sample library loaded');
-      else toast.info('Library already has sessions');
-      await reloadLibrary();
-      if (activeSessionId) await reloadBundle();
-    } catch (error) {
-      toast.error(`Could not load sample library: ${errorMessage(error)}`);
-    } finally {
-      seedingRef.current = false;
-      setSeeding(false);
-    }
-  }, [activeSessionId, reloadBundle, reloadLibrary]);
-
   const handleClearData = useCallback(async (): Promise<void> => {
     if (clearingRef.current) return;
     clearingRef.current = true;
@@ -499,9 +479,7 @@ export function WorkspaceApp() {
             library={library}
             loading={libraryLoading}
             error={libraryError}
-            seeding={seeding}
             onOpenSession={handleOpenSession}
-            onSeedDemo={handleSeedDemo}
             onRefresh={reloadLibrary}
           />
           <Dialog
@@ -531,9 +509,7 @@ export function WorkspaceApp() {
           library={library}
           loading={libraryLoading}
           error={libraryError}
-          seeding={seeding}
           onOpenSession={handleOpenSession}
-          onSeedDemo={handleSeedDemo}
           onRefresh={reloadLibrary}
         />
       );

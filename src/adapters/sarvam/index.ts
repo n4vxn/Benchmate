@@ -144,7 +144,6 @@ export {
   SarvamPodcastGenerator,
   createSarvamPodcastGenerator,
   parsePodcastScript,
-  buildLocalPodcastScript,
   type PodcastTurn,
   type PodcastRecapResult,
 } from './sarvam-podcast';

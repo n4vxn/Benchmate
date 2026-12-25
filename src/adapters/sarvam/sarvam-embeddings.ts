@@ -7,6 +7,7 @@
  * Important: EmbeddingGemma 2 expects explicit task prefixes on every input.
  */
 
+import { mapWithConcurrency } from '../text-helpers';
 import {
   SarvamApiError,
   bearerJsonHeaders,
@@ -21,6 +22,7 @@ export const SARVAM_EMBEDDINGS_MODEL = 'embeddinggemma-2';
 export const SARVAM_EMBEDDINGS_PATH = '/v2/embeddings';
 export const SARVAM_EMBEDDINGS_BATCH_SIZE = 32;
 export const MAX_EMBEDDING_INPUT_CHARS = 6000;
+export const SARVAM_EMBEDDINGS_MAX_CONCURRENCY = 3;
 
 export type EmbeddingTask = 'document' | 'query' | 'similarity' | 'clustering';
 
@@ -78,9 +80,12 @@ export class SarvamEmbeddings {
   async embed(texts: readonly string[], task: EmbeddingTask = 'document', titles?: readonly string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
     const results: number[][] = new Array(texts.length);
-
+    const batches: Array<{ start: number; slice: string[] }> = [];
     for (let start = 0; start < texts.length; start += SARVAM_EMBEDDINGS_BATCH_SIZE) {
-      const slice = texts.slice(start, start + SARVAM_EMBEDDINGS_BATCH_SIZE);
+      batches.push({ start, slice: texts.slice(start, start + SARVAM_EMBEDDINGS_BATCH_SIZE) });
+    }
+
+    await mapWithConcurrency(batches, SARVAM_EMBEDDINGS_MAX_CONCURRENCY, async ({ start, slice }) => {
       const formatted = slice.map((text, offset) =>
         formatEmbeddingInput(text, task, titles?.[start + offset]),
       );
@@ -121,7 +126,7 @@ export class SarvamEmbeddings {
           typeof v === 'number' && Number.isFinite(v) ? v : 0,
         );
       }
-    }
+    });
 
     return results.map((vec) => vec ?? []);
   }

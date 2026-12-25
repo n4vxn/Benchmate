@@ -8,7 +8,7 @@
  */
 
 import type { VideoMetadata } from '../shared/types';
-import { cleanInline, stripInlineMarkdown } from './mock/mock-fixtures';
+import { cleanInline, stripInlineMarkdown } from './text-helpers';
 
 const MIN_KEYTERM_LENGTH = 3;
 const MAX_KEYTERM_LENGTH = 30;

@@ -23,11 +23,10 @@ export const GENERATE_NOW_SETTLE_MS = 150;
 export const SESSION_VISIBILITY_THRESHOLD_SECONDS = 20;
 
 /**
- * MediaRecorder timeslice (15s). Chunks must stay inside the Sarvam batch STT
- * window (15–20s per upload, hard cap MAX_STT_CHUNK_SECONDS) so each stored
- * chunk can be transcribed on its own without extra splitting.
+ * MediaRecorder timeslice (5s) for near-real-time live transcription in the
+ * side panel, well below Saaras v4's 29s per-request limit.
  */
-export const AUDIO_TIMESLICE_MS = 15_000;
+export const AUDIO_TIMESLICE_MS = 5_000;
 
 /** Longest single audio chunk (seconds) the STT adapter accepts. */
 export const MAX_STT_CHUNK_SECONDS = 29;

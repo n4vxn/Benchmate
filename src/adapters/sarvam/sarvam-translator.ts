@@ -13,6 +13,7 @@ import {
   splitMarkdownForTranslation,
   type ResolvedTranslateModel,
 } from '../markdown-translate';
+import { mapWithConcurrency } from '../text-helpers';
 import type { TranslatorAdapter, TranslatorInput, TranslatorResult } from '../types';
 import {
   isRecord,
@@ -26,6 +27,7 @@ import {
 
 export const SARVAM_TRANSLATOR_PROVIDER = 'sarvam-translate';
 export const SARVAM_TRANSLATE_PATH = '/translate';
+export const SARVAM_TRANSLATE_MAX_CONCURRENCY = 3;
 
 // Convenience re-exports for callers that import this module directly.
 export { SarvamApiError, type SarvamConfig } from './config';
@@ -82,9 +84,7 @@ export class SarvamTranslator implements TranslatorAdapter {
     const targetLanguageCode = typeof input.targetLanguageCode === 'string' ? input.targetLanguageCode.trim() : '';
     const headers = subscriptionHeaders(this.config.apiKey, { 'Content-Type': 'application/json' });
 
-    const translatedChunks: string[] = [];
-    for (let index = 0; index < chunks.length; index += 1) {
-      const chunk = chunks[index];
+    const translatedChunks = await mapWithConcurrency(chunks, SARVAM_TRANSLATE_MAX_CONCURRENCY, async (chunk, index) => {
       const body = {
         input: chunk,
         source_language_code: sourceLanguageCode,
@@ -106,10 +106,12 @@ export class SarvamTranslator implements TranslatorAdapter {
       if (translated === null) {
         throw new SarvamApiError('Sarvam translate returned no translated text', { status: 0, retryable: false });
       }
-      translatedChunks.push(translated);
-    }
+      return translated;
+    });
 
-    const joined = translatedChunks.join('');
+    const joined = translatedChunks
+      .map((chunk, i) => (i > 0 && !/\s$/.test(translatedChunks[i - 1] ?? '') && !/^\s/.test(chunk) ? `\n${chunk}` : chunk))
+      .join('');
     for (const entry of tokens) {
       if (!joined.includes(entry.token)) {
         throw new SarvamApiError(LOST_CODE_PLACEHOLDER_MESSAGE, { status: 0, retryable: false });

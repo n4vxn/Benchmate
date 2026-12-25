@@ -7,12 +7,13 @@
  */
 
 import { clamp, hashString, posMod } from '../../shared/format';
+import { cleanInline, startsWithFillerCue, stripFillerCue, stripInlineMarkdown } from '../text-helpers';
+
+export { cleanInline, startsWithFillerCue, stripFillerCue, stripInlineMarkdown };
 
 /* -------------------------------------------------------------------------- */
 /* Numeric and string hygiene                                                 */
 /* -------------------------------------------------------------------------- */
-
-const CONTROL_AND_FORMAT_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g;
 
 /** Returns a finite number or the fallback. Never NaN/Infinity. */
 export function finiteNumber(value: unknown, fallback = 0): number {
@@ -52,19 +53,6 @@ export function pickOne<T>(items: readonly T[], hash: number, fallback: T): T {
   return items[index] ?? fallback;
 }
 
-/**
- * Collapses whitespace, strips control/zero-width/bidi characters and trims.
- * Keeps markdown-significant punctuation intact so callers can decide how much
- * escaping they need.
- */
-export function cleanInline(input: unknown): string {
-  if (typeof input !== 'string') return '';
-  return input
-    .replace(CONTROL_AND_FORMAT_CHARS, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** Word-boundary truncation with an ASCII ellipsis. Never exceeds maxLength. */
 export function truncateAtWord(text: string, maxLength: number): string {
   const budget = Math.floor(finiteNumber(maxLength, 0));
@@ -79,14 +67,6 @@ export function truncateAtWord(text: string, maxLength: number): string {
   return trimmed ? `${trimmed}...` : '';
 }
 
-/** Removes markdown emphasis/code markers from free text so it cannot break headings. */
-export function stripInlineMarkdown(text: string): string {
-  return cleanInline(text)
-    .replace(/[*_`~]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** Cleans a label and hard-caps its length without adding an ellipsis. */
 export function cleanLabel(input: unknown, maxLength = 80): string {
   const limit = Math.max(1, Math.floor(finiteNumber(maxLength, 80)));
@@ -98,26 +78,9 @@ export function cleanLabel(input: unknown, maxLength = 80): string {
 /* Filler / recap / visual cue detection                                      */
 /* -------------------------------------------------------------------------- */
 
-const LEADING_NOISE = /^[\s"'“”‘’()[\]{}]+/;
-const FILLER_CUE_PATTERN = /^(?:um+|uh+|erm+|ah+|you know|basically|anyway)\b[\s,.;:!?\-–—]/i;
 const RECAP_PHRASES = ['mostly recap', 'skip ahead'] as const;
 const VISUAL_CUE_PATTERN =
   /\b(?:on screen|look at|slides?|formulas?|equations?|codes?|diagrams?|charts?|graphs?|examples?|tables?|figures?)\b/i;
-
-/** True when the text opens with a hesitation/discourse filler cue ("Um,", "You know," ...). */
-export function startsWithFillerCue(text: string): boolean {
-  const cleaned = cleanInline(text).replace(LEADING_NOISE, '');
-  return FILLER_CUE_PATTERN.test(cleaned);
-}
-
-/** Removes a leading filler cue (if any) and leading quote/bracket noise. */
-export function stripFillerCue(text: string): string {
-  const cleaned = cleanInline(text);
-  const withoutNoise = cleaned.replace(LEADING_NOISE, '');
-  const match = FILLER_CUE_PATTERN.exec(withoutNoise);
-  if (!match) return cleaned;
-  return withoutNoise.slice(match[0].length).trim();
-}
 
 /** True when the text announces recap or skip-ahead content. */
 export function containsRecapCue(text: string): boolean {

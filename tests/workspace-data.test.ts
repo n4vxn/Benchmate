@@ -26,10 +26,10 @@ import {
   loadSessionBundle,
   loadSessionGraph,
   parseNoteSections,
-  seedDemoLibrary,
   type NoteSection,
   type SessionBundle,
 } from '../src/workspace/data';
+import { seedDemoLibrary } from '../src/workspace/data/demoData';
 
 function requireBundle(bundle: SessionBundle | null): SessionBundle {
   if (!bundle) throw new Error('Expected a session bundle');

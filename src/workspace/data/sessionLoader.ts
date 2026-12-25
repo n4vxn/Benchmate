@@ -2,40 +2,31 @@
  * Workspace session loader: turns persisted IndexedDB records into the rich
  * `SessionBundle` consumed by the full-page workspace UI.
  *
- * Everything here is local and deterministic: it uses the bundled mock adapter
- * pipeline (`createAdapters()`), never chrome.* APIs and never the network, so
- * it runs both in the extension workspace page and in vitest (node +
- * fake-indexeddb).
+ * Storage-only and deterministic: it reads saved chunks, cached transcript
+ * segments, frames and the latest saved note, never chrome.* APIs and never
+ * the network, so it runs both in the extension workspace page and in vitest
+ * (node + fake-indexeddb). A session without a saved note has `note: null`
+ * and the UI shows an explicit empty state until a note is generated.
  */
 
-import {
-  buildKeyterms,
-  createAdapters,
-  sampleEvenly,
-  type AdapterRegistry,
-  type MomentDecision,
-  type MomentFilterResult,
-  type TranscriptSegment,
-  type TranscriptionResult,
-  type VisionResult,
+import type {
+  MomentDecision,
+  TranscriptSegment,
 } from '../../adapters';
 import { formatTimestamp } from '../../shared/format';
 import { normalizeConcepts } from '../../shared/graph';
 import { quizCardId } from '../../shared/ids';
 import { filterLibraryForDisplay } from '../../shared/session-filter';
 import type {
-  FrameRecord,
   LibraryData,
   NoteRecord,
-  PlaylistRecord,
   QuizCardRecord,
   SessionLibraryItem,
   SessionRecord,
   SessionSourceType,
   TimelineEntry,
-  VideoMetadata,
 } from '../../shared/types';
-import { isWebPageUrl, isYouTubePageUrl, parseYouTubeUrl } from '../../shared/youtube-url';
+import { isWebPageUrl, isYouTubePageUrl } from '../../shared/youtube-url';
 import {
   getChunksForSession,
   getLibraryData,
@@ -222,32 +213,6 @@ export function buildConciseSummary(sections: NoteSection[]): string {
 /* Metadata + transcript assembly                                             */
 /* -------------------------------------------------------------------------- */
 
-function metadataForSession(session: SessionRecord, playlist: PlaylistRecord | null): VideoMetadata {
-  const parsed = parseYouTubeUrl(session.url);
-  const fallbackYoutubeUrl = `https://www.youtube.com/watch?v=${session.videoId}`;
-  // YouTube sessions keep the canonical watch URL; non-YouTube captures keep
-  // their real web URL instead of a fabricated YouTube one.
-  const canonicalUrl = parsed.isYouTube
-    ? fallbackYoutubeUrl
-    : isWebPageUrl(session.url)
-      ? session.url.trim()
-      : fallbackYoutubeUrl;
-  const source = parsed.source !== 'unknown' ? parsed.source : parseYouTubeUrl(canonicalUrl).source;
-  return {
-    videoId: session.videoId,
-    title: session.title,
-    channel: session.channel,
-    url: canonicalUrl,
-    duration: session.duration,
-    playlistId: session.playlistId,
-    playlistTitle: playlist?.title ?? null,
-    playlistIndex: session.playlistIndex,
-    description: session.description,
-    chapters: Array.isArray(session.chapters) ? session.chapters : [],
-    source,
-    sourceType: normalizeSessionSourceType(session.sourceType, session.url),
-  };
-}
 
 const SESSION_SOURCE_TYPES: ReadonlySet<string> = new Set(['youtube', 'generic', 'audio-only']);
 
@@ -421,28 +386,11 @@ function buildLegacyQuiz(sessionId: string, note: NoteContent | null, transcript
 /* Session bundle                                                             */
 /* -------------------------------------------------------------------------- */
 
-function emptyTranscription(provider: string): TranscriptionResult {
-  return { segments: [], provider, languageCode: '' };
-}
-
-function emptyFilterResult(provider: string): MomentFilterResult {
-  return { decisions: [], kept: [], skipped: [], provider };
-}
-
-function previewVisionResults(
-  adapters: AdapterRegistry,
-  frames: FrameRecord[],
-  metadata: VideoMetadata,
-): Promise<VisionResult[]> {
-  if (frames.length === 0) return Promise.resolve([]);
-  return adapters.vision.analyzeFrames({ frames, metadata });
-}
-
 /**
- * Loads everything the workspace needs for one session: metadata, buffered
- * chunks, transcript + moment decisions, slide vision pairing, the saved note
- * (or an ephemeral generated preview), parsed sections and quiz cards.
- * Returns `null` when the session does not exist.
+ * Loads everything the workspace needs for one session strictly from stored
+ * records: metadata, buffered chunks, cached transcript segments, frames,
+ * the saved note (or `null`), parsed sections and quiz cards. Returns `null`
+ * when the session does not exist.
  */
 export async function loadSessionBundle(sessionId: string): Promise<SessionBundle | null> {
   if (typeof sessionId !== 'string' || sessionId.trim() === '') return null;
@@ -461,15 +409,10 @@ export async function loadSessionBundle(sessionId: string): Promise<SessionBundl
     concepts: normalizeConcepts(rawSession.concepts),
     sourceType: normalizeSessionSourceType(rawSession.sourceType, rawSession.url),
   };
-  const metadata = metadataForSession(session, playlist);
-  const adapters = createAdapters();
 
-  // Transcription + moment filtering. Persisted chunk transcripts (rolled while
-  // the video played, possibly from Sarvam) always win: the mock adapters are
-  // only used to fill gaps for chunks without a cached transcript, and never
-  // make network calls. With zero chunks everything simply stays empty.
+  // Cached transcript segments stored on chunks while the video played. No
+  // network calls and no synthesized placeholder lines when none exist yet.
   const cachedSegments: TranscriptSegment[] = [];
-  const uncachedChunks: typeof rawChunks = [];
   let cachedLanguage = '';
   for (const chunk of rawChunks) {
     const stored = chunk.transcriptSegments;
@@ -488,123 +431,45 @@ export async function loadSessionBundle(sessionId: string): Promise<SessionBundl
       if (!cachedLanguage && typeof chunk.transcriptLanguage === 'string' && chunk.transcriptLanguage.trim()) {
         cachedLanguage = chunk.transcriptLanguage.trim();
       }
-    } else {
-      uncachedChunks.push(chunk);
     }
   }
 
-  let transcription: TranscriptionResult;
-  let filterResult: MomentFilterResult;
-  if (rawChunks.length > 0) {
-    let fallbackSegments: TranscriptSegment[] = [];
-    let fallbackProvider = '';
-    if (uncachedChunks.length > 0) {
-      const fallback = await adapters.transcriber.transcribe({
-        chunks: uncachedChunks,
-        keyterms: buildKeytermsSafe(metadata),
-        metadata,
-        session,
-      });
-      fallbackProvider = fallback.provider || adapters.transcriber.provider;
-      fallbackSegments = Array.isArray(fallback.segments) ? fallback.segments : [];
-      if (!cachedLanguage && typeof fallback.languageCode === 'string') cachedLanguage = fallback.languageCode;
-    }
-    const mergedSegments = [...cachedSegments, ...fallbackSegments].sort(
-      (a, b) =>
-        a.startTime - b.startTime ||
-        a.endTime - b.endTime ||
-        String(a.chunkId ?? '').localeCompare(String(b.chunkId ?? '')) ||
-        String(a.id).localeCompare(String(b.id)),
-    );
-    const transcriptionProvider =
-      uncachedChunks.length === 0
-        ? 'chunk-transcripts'
-        : fallbackProvider || adapters.transcriber.provider;
-    transcription = {
-      segments: mergedSegments,
-      provider: transcriptionProvider,
-      languageCode: cachedLanguage || session.detectedLanguage || '',
-    };
-    if (transcription.segments.length > 0) {
-      filterResult = await adapters.momentFilter.filter({ segments: transcription.segments, metadata });
-      if (!Array.isArray(filterResult.decisions)) filterResult = emptyFilterResult(filterResult.provider || adapters.momentFilter.provider);
-      if (!Array.isArray(filterResult.kept) || !Array.isArray(filterResult.skipped)) {
-        const decisions = filterResult.decisions;
-        filterResult = {
-          decisions,
-          kept: decisions.filter((decision) => decision.keep),
-          skipped: decisions.filter((decision) => !decision.keep),
-          provider: filterResult.provider || adapters.momentFilter.provider,
-        };
-      }
-    } else {
-      filterResult = emptyFilterResult(adapters.momentFilter.provider);
-    }
-  } else {
-    transcription = emptyTranscription(adapters.transcriber.provider);
-    filterResult = emptyFilterResult(adapters.momentFilter.provider);
-  }
+  const mergedSegments = [...cachedSegments].sort(
+    (a, b) =>
+      a.startTime - b.startTime ||
+      a.endTime - b.endTime ||
+      String(a.chunkId ?? '').localeCompare(String(b.chunkId ?? '')) ||
+      String(a.id).localeCompare(String(b.id)),
+  );
+  const decisions: MomentDecision[] = [];
+  const emptyProvider = mergedSegments.length > 0 ? 'stored-transcripts' : 'pending';
+  const transcription = {
+    segments: mergedSegments,
+    provider: emptyProvider,
+    languageCode: cachedLanguage || session.detectedLanguage || '',
+  };
+  const filterResult = {
+    decisions,
+    kept: decisions.filter((decision) => decision.keep),
+    skipped: decisions.filter((decision) => !decision.keep),
+    provider: 'saved-session',
+  };
 
   const transcriptSegments = transcription.segments;
   const transcript = buildTranscriptEntries(transcriptSegments, filterResult.decisions);
   const keptCount = transcript.filter((entry) => entry.kept).length;
   const skippedCount = transcript.length - keptCount;
 
-  // Slides: pair every saved frame with its vision result (if any).
-  const visionResults =
-    frames.length > 0 ? await adapters.vision.analyzeFrames({ frames, metadata }) : [];
-  const visionByFrameId = new Map<string, VisionResult>();
-  for (const result of visionResults) {
-    if (result && typeof result.frameId === 'string') visionByFrameId.set(result.frameId, result);
-  }
+  // Slides: pair every saved frame with its stored vision result (not loaded
+  // from the network here; saved note sections carry the extracted slide text).
   const slides: SlideCard[] = frames.map((frame) => ({
     frame,
-    vision: visionByFrameId.get(frame.id) ?? null,
+    vision: null,
   }));
 
-  // Note: saved note wins; otherwise generate an ephemeral preview.
+  // Only a saved note is shown; otherwise the UI shows an explicit empty state.
   const savedNote = latestNote ?? null;
-  let note: NoteContent | null = null;
-  if (savedNote) {
-    note = noteFromRecord(savedNote, session.title);
-  } else if (rawChunks.length > 0) {
-    const selectedFrames = sampleEvenly(frames, 8);
-    const previewVision = await previewVisionResults(adapters, selectedFrames, metadata);
-    const generatedAt = new Date().toISOString();
-    const draft = await adapters.synthesizer.synthesize({
-      metadata,
-      playlist,
-      session,
-      transcript: transcriptSegments,
-      decisions: filterResult.decisions,
-      kept: filterResult.kept,
-      skippedCount: filterResult.skipped.length,
-      visionResults: previewVision,
-      frames: selectedFrames,
-      chunkCount: rawChunks.length,
-      bufferedSeconds: session.totalBufferedSeconds,
-      generatedAt,
-      adapters: {
-        transcriber: transcription.provider || adapters.transcriber.provider,
-        momentFilter: filterResult.provider || adapters.momentFilter.provider,
-        vision: adapters.vision.provider,
-        synthesizer: adapters.synthesizer.provider,
-      },
-    });
-    note = {
-      id: null,
-      title: draft.title || session.title,
-      markdown: draft.contentMarkdown ?? '',
-      userEditedMarkdown: null,
-      timelineEntries: Array.isArray(draft.timelineEntries) ? draft.timelineEntries : [],
-      reviewQuestions: Array.isArray(draft.reviewQuestions) ? draft.reviewQuestions : [],
-      frameIds: selectedFrames.map((frame) => frame.id),
-      generatedAt,
-      source: 'preview',
-      version: null,
-      provider: adapters.synthesizer.provider,
-    };
-  }
+  const note: NoteContent | null = savedNote ? noteFromRecord(savedNote, session.title) : null;
 
   const sections = note ? parseNoteSections(note.markdown) : [];
   const summaryMarkdown = buildConciseSummary(sections);
@@ -616,7 +481,7 @@ export async function loadSessionBundle(sessionId: string): Promise<SessionBundl
           question: collapseWhitespace(stripInlineMarkdownLite(card.question)) || card.question,
         }))
       : buildLegacyQuiz(session.id, note, transcript);
-  const isPreviewNote = note?.source === 'preview';
+  const isPreviewNote = false;
 
   let maxChunkEnd = 0;
   for (const chunk of rawChunks) {
@@ -648,15 +513,6 @@ export async function loadSessionBundle(sessionId: string): Promise<SessionBundl
     frames,
     totalDurationSeconds,
   };
-}
-
-/** Local wrapper so a malformed metadata object can never break loading. */
-function buildKeytermsSafe(metadata: VideoMetadata): string[] {
-  try {
-    return buildKeyterms(metadata);
-  } catch {
-    return [];
-  }
 }
 
 function noteFromRecord(record: NoteRecord, fallbackTitle: string): NoteContent {

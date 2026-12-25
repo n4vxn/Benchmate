@@ -364,7 +364,7 @@ interface Env {
 }
 
 /** Builds an engine + tab harness. Visibility gating is disabled unless overridden. */
-function createEnv(adapters?: AdapterRegistry, options: EngineOptions = {}): Env {
+function createEnv(adapters: AdapterRegistry = createAdapters(), options: EngineOptions = {}): Env {
   const h = g.__sarvamFlowHarness as HarnessGlobals;
   const offscreen = h.offscreen;
   const engine = new EngineClass(adapters, { visibilityThresholdSeconds: 0, ...options });
@@ -779,14 +779,49 @@ describe('rolling chunk transcription', () => {
     const gen = await env.command<EngineSnapshot>({ target: 'background', type: 'GENERATE_NOW', tabId: TAB_ID });
     expect(gen.ok).toBe(true);
     await settle(env);
-    const note = await getLatestNote(sessionId);
-    expect(note?.version).toBe(1);
-    expect(note?.chunkCount).toBe(1);
+    // With no transcript at all, no note is fabricated: the failure surfaces.
+    expect(await getLatestNote(sessionId)).toBeNull();
+    expect(env.runtime().lastError).toContain('No speech was transcribed');
     const chunk = await getAudioChunk(chunkId);
     expect(chunk?.transcriptStatus).toBe('pending');
     expect(chunk?.transcriptionAttempts).toBe(2);
     expect(chunk?.transcriptionError).toContain('503');
     expect(await countChunks(sessionId)).toBe(1);
+  });
+
+  it('still drafts a partial note when only some chunk transcriptions fail', async () => {
+    const mocks = createAdapters();
+    const flaky: AdapterRegistry = {
+      ...mocks,
+      transcriber: {
+        provider: 'flaky-transcriber',
+        async transcribe(input: TranscriberInput) {
+          const first = input.chunks[0];
+          if (first && first.startTime >= 2) throw new Error('503 Service Unavailable');
+          return mocks.transcriber.transcribe(input);
+        },
+      },
+    };
+    const env = createEnv(flaky);
+    const video = makeVideo('partial0001', 'Partial Transcript');
+    const sessionId = sessionIdForVideo(video.videoId);
+    await startPlaying(env, video);
+    await env.chunk(0, 2);
+    await waitChunkDone((await getChunksForSession(sessionId))[0]?.id ?? '');
+    await env.chunk(2, 4);
+    const second = (await getChunksForSession(sessionId))[1];
+    await waitFor(async () => {
+      const chunk = second ? await getAudioChunk(second.id) : null;
+      return chunk?.transcriptStatus === 'pending' ? chunk : null;
+    });
+
+    const gen = await env.command<EngineSnapshot>({ target: 'background', type: 'GENERATE_NOW', tabId: TAB_ID });
+    expect(gen.ok).toBe(true);
+    await settle(env);
+    const note = await getLatestNote(sessionId);
+    expect(note?.version).toBe(1);
+    expect(note?.chunkCount).toBe(2);
+    expect(await countChunks(sessionId)).toBe(2);
   });
 
   it('skips rolling work when liveAppend is off and transcribes at generation time', async () => {
@@ -1023,10 +1058,8 @@ describe('session options, note language and translation', () => {
     expect(synthNoteLanguages[synthNoteLanguages.length - 1]).toBe('hi-IN');
     expect((await getSession(sessionId))?.noteLanguage).toBe('hi-IN');
     expect(env.runtime().latestNoteVersion).toBe(2);
-  });
-
-  it('mock pipeline never claims a translation and falls back to source language when translation fails', async () => {
-    // (a) Mock pipeline: note language differs, but no real translator exists.
+  });  it('fails explicitly when translation is unavailable or fails, without saving an untranslated draft', async () => {
+    // (a) Mock/no-op translator: requesting another language fails loudly.
     const env = createEnv();
     const video = makeVideo('mocktrans01', 'Mock Translation');
     const sessionId = sessionIdForVideo(video.videoId);
@@ -1036,6 +1069,8 @@ describe('session options, note language and translation', () => {
     const gen = await env.command<EngineSnapshot>({ target: 'background', type: 'GENERATE_NOW', tabId: TAB_ID });
     expect(gen.ok).toBe(true);
     await settle(env);
+    expect((await getLatestNote(sessionId))?.version).toBe(1);
+
     const noTranslation = await env.command<EngineSnapshot>({
       target: 'background',
       type: 'REGENERATE_NOTE',
@@ -1044,14 +1079,10 @@ describe('session options, note language and translation', () => {
     });
     expect(noTranslation.ok).toBe(true);
     await settle(env);
-    const mockNote = await getLatestNote(sessionId);
-    expect(mockNote?.version).toBe(2);
-    expect(mockNote?.language).toBe('hi-IN');
-    expect(mockNote?.translationSource).toBeNull();
-    expect(mockNote?.contentMarkdown).toContain('Mock');
-    expect(mockNote?.provider).not.toContain('mayura');
+    expect((await getLatestNote(sessionId))?.version).toBe(1);
+    expect(env.runtime().lastError).toContain('Translation is not available');
 
-    // (b) A real translator that fails leaves the source-language draft saved.
+    // (b) A failing translator surfaces an error and keeps the previous note.
     const mocks = createAdapters();
     const failing: AdapterRegistry = {
       ...mocks,
@@ -1082,13 +1113,11 @@ describe('session options, note language and translation', () => {
     });
     expect(regen2.ok).toBe(true);
     await settle(env2);
-    const fallbackNote = await getLatestNote(sessionId2);
-    expect(fallbackNote?.version).toBe(1);
-    expect(fallbackNote?.language).toBe('hi-IN');
-    expect(fallbackNote?.translationSource).toBeNull();
-    expect(fallbackNote?.contentMarkdown).toContain('Failed Translation');
-    expect(env2.runtime().lastError).toBeNull();
+    expect(await getLatestNote(sessionId2)).toBeNull();
+    expect(env2.runtime().lastError).toContain('Could not translate the note');
+    expect(env2.runtime().lastError).toContain('502 Bad Gateway');
   });
+
 });
 
 describe('REGENERATE_NOTE', () => {
@@ -1111,8 +1140,8 @@ describe('REGENERATE_NOTE', () => {
       target: 'background',
       type: 'REGENERATE_NOTE',
       sessionId: archivedSessionId,
-      noteLanguage: 'hi-IN',
-      transcriptMode: 'translate',
+      noteLanguage: 'en-IN',
+      transcriptMode: 'codemix',
     });
     expect(regen.ok).toBe(true);
 
@@ -1126,15 +1155,15 @@ describe('REGENERATE_NOTE', () => {
     const notes = await getNotesForSession(archivedSessionId);
     expect(notes).toHaveLength(1);
     expect(notes[0]?.version).toBe(1);
-    expect(notes[0]?.language).toBe('hi-IN');
+    expect(notes[0]?.language).toBe('en-IN');
     expect(notes[0]?.translationSource).toBeNull();
     expect(notes[0]?.chunkCount).toBe(2);
     expect(notes[0]?.contentMarkdown).toContain('Archived Lesson');
     expect(notes[0]?.provider).toContain('mock-note-synthesizer');
 
     const archivedSession = await getSession(archivedSessionId);
-    expect(archivedSession?.noteLanguage).toBe('hi-IN');
-    expect(archivedSession?.transcriptMode).toBe('translate');
+    expect(archivedSession?.noteLanguage).toBe('en-IN');
+    expect(archivedSession?.transcriptMode).toBe('codemix');
     expect(archivedSession?.detectedLanguage).toBe('en-IN');
     const archivedChunks = await getChunksForSession(archivedSessionId);
     expect(archivedChunks).toHaveLength(2);
@@ -1156,7 +1185,7 @@ describe('REGENERATE_NOTE', () => {
     await settle(env);
     const latest = await getLatestNote(archivedSessionId);
     expect(latest?.version).toBe(2);
-    expect(latest?.language).toBe('hi-IN');
+    expect(latest?.language).toBe('en-IN');
     expect(await getNotesForSession(archivedSessionId)).toHaveLength(2);
     expect(env.runtime().sessionId).toBe(activeSessionId);
     expect(env.runtime().state).toBe('LISTENING');
@@ -1228,7 +1257,7 @@ describe('REGENERATE_NOTE', () => {
  * instead of re-running mock transcription over them.
  */
 describe('workspace loader + cached chunk transcripts', () => {
-  it('uses persisted chunk transcripts and only calls the mock transcriber for uncached chunks', async () => {
+  it('reads only persisted chunk transcripts, never invoking adapters or filling uncached chunks', async () => {
     const loader = await import('../src/workspace/data/sessionLoader');
     const video = makeVideo('loadercache1', 'Cached Transcript Lesson');
     const ensured = await ensureSessionForVideo(video);
@@ -1238,7 +1267,7 @@ describe('workspace loader + cached chunk transcripts', () => {
     const chunks = await getChunksForSession(sessionId);
     expect(chunks).toHaveLength(2);
 
-    // Chunk 1 is already transcribed (as the engine's rolling queue would leave it).
+    // Chunk 1 is already transcribed. Chunk 2 is not yet cached.
     const storedSegments = [
       {
         id: 'seg_cached_1',
@@ -1260,41 +1289,29 @@ describe('workspace loader + cached chunk transcripts', () => {
     expect(updated?.transcriptStatus).toBe('done');
     await recomputeSessionStats(sessionId, { touch: false });
 
-    // (a) Only chunk 1 is cached: chunk 1 text comes verbatim from the cache,
-    // chunk 2 is filled by the local mock transcriber at its real timestamps.
+    // (a) Only chunk 1 is cached: the loader returns just that cached segment
+    // and never calls the mock transcriber or any adapter.
     const transcribeSpy = vi.spyOn(MockTranscriber.prototype, 'transcribe');
     let partial: Awaited<ReturnType<typeof loader.loadSessionBundle>>;
     try {
       partial = await loader.loadSessionBundle(sessionId);
-      expect(partial).not.toBeNull();
-      // The mock transcriber was called exactly once, with only the uncached chunk.
-      expect(transcribeSpy).toHaveBeenCalledTimes(1);
-      const passedChunks = (transcribeSpy.mock.calls[0]?.[0] as TranscriberInput | undefined)?.chunks ?? [];
-      expect(passedChunks.map((chunk) => chunk.id)).toEqual([chunks[1]?.id]);
+      expect(transcribeSpy).not.toHaveBeenCalled();
     } finally {
       transcribeSpy.mockRestore();
     }
-    const partialSegments = partial?.transcriptSegments ?? [];
-    const cachedInBundle = partialSegments.find((segment) => segment.id === 'seg_cached_1');
-    expect(cachedInBundle?.text).toBe('यह पहले चंक का असली ट्रांसक्रिप्ट है।');
-    expect(cachedInBundle?.startTime).toBe(0.1);
-    expect(cachedInBundle?.endTime).toBe(1.9);
-    expect(partialSegments.length).toBeGreaterThan(1);
-    const fallbackSegments = partialSegments.filter((segment) => segment.id !== 'seg_cached_1');
-    expect(fallbackSegments.length).toBeGreaterThan(0);
-    // Fallback segments belong to chunk 2 and keep their real timestamps.
-    for (const segment of fallbackSegments) {
-      expect(segment.chunkId).toBe(chunks[1]?.id);
-      expect(segment.startTime).toBeGreaterThanOrEqual(2);
-      expect(segment.endTime).toBeLessThanOrEqual(4);
-    }
-    // Merged and sorted by time (cached chunk first, fallback chunk after).
-    const starts = partialSegments.map((segment) => segment.startTime);
-    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    expect(partial).not.toBeNull();
+    expect(partial?.note).toBeNull();
+    expect(partial?.isPreviewNote).toBe(false);
+    expect(partial?.transcriptSegments.map((segment) => segment.id)).toEqual(['seg_cached_1']);
+    expect(partial?.transcriptSegments[0]?.text).toBe('यह पहले चंक का असली ट्रांसक्रिप्ट है।');
+    expect(partial?.transcriptSegments[0]?.startTime).toBe(0.1);
+    expect(partial?.transcriptSegments[0]?.endTime).toBe(1.9);
     expect(partial?.transcript.some((entry) => entry.id === 'seg_cached_1')).toBe(true);
 
-    // (b) When every chunk is cached the mock transcriber is skipped entirely.
+    // (b) When both chunks are cached, both cached segments are returned in
+    // timestamp order and the mock transcriber is still never invoked.
     const skipSpy = vi.spyOn(MockTranscriber.prototype, 'transcribe');
+    let full: Awaited<ReturnType<typeof loader.loadSessionBundle>>;
     try {
       await updateChunkTranscription(chunks[1]?.id ?? '', {
         transcriptStatus: 'done',
@@ -1313,19 +1330,16 @@ describe('workspace loader + cached chunk transcripts', () => {
         transcriptionAttempts: 1,
         transcriptionError: null,
       });
-      const full = await loader.loadSessionBundle(sessionId);
+      full = await loader.loadSessionBundle(sessionId);
+      expect(skipSpy).not.toHaveBeenCalled();
+    } finally {
+      skipSpy.mockRestore();
+    }
     expect(full).not.toBeNull();
     expect(full?.transcriptSegments.map((segment) => segment.id)).toEqual(['seg_cached_1', 'seg_cached_2']);
     expect(full?.transcriptSegments.map((segment) => segment.text)).toEqual([
       'यह पहले चंक का असली ट्रांसक्रिप्ट है।',
       'दूसरा चंक भी कैश से आया।',
     ]);
-      // No mock-style segments (their text mentions the video title) slipped in.
-      expect(full?.transcriptSegments.some((segment) => segment.text.includes('Cached Transcript Lesson'))).toBe(false);
-      // The mock transcriber was never invoked: every chunk had a cached transcript.
-      expect(skipSpy).not.toHaveBeenCalled();
-    } finally {
-      skipSpy.mockRestore();
-    }
   });
 });

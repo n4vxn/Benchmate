@@ -21,14 +21,50 @@ void engine.init();
 function configureSidePanel(): void {
   try {
     void chrome.sidePanel
-      .setPanelBehavior({ openPanelOnActionClick: true })
-      .catch((error: unknown) => console.warn('[Ambient Notes] setPanelBehavior failed', error));
+      .setPanelBehavior({ openPanelOnActionClick: false })
+      .catch((error: unknown) => console.warn('[Benchmate] setPanelBehavior failed', error));
   } catch (error) {
-    console.warn('[Ambient Notes] sidePanel API unavailable', error);
+    console.warn('[Benchmate] sidePanel API unavailable', error);
   }
 }
 
 configureSidePanel();
+
+// Explicitly handle toolbar icon clicks so Chrome grants `activeTab` and
+// `tabCapture` permission immediately on that tab, then open the side panel.
+// Stored in `chrome.storage.session` so it survives MV3 worker restarts.
+const PENDING_STREAM_PREFIX = 'pendingStreamId:';
+const pendingStreamIds = new Map<number, string>();
+
+if (typeof chrome !== 'undefined' && chrome.action?.onClicked) {
+  chrome.action.onClicked.addListener((tab) => {
+    const tabId = tab?.id;
+    if (typeof tabId !== 'number') return;
+
+    // Open side panel immediately in the user gesture.
+    try {
+      void chrome.sidePanel.open({ tabId });
+    } catch {
+      // ignore if unsupported
+    }
+
+    // Grab a tabCapture streamId while `activeTab` is freshly invoked.
+    try {
+      if (chrome.tabCapture?.getMediaStreamId) {
+        chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (streamId) => {
+          if (chrome.runtime.lastError || !streamId) {
+            console.warn('[Benchmate] action.onClicked getMediaStreamId failed:', chrome.runtime.lastError?.message);
+            return;
+          }
+          pendingStreamIds.set(tabId, streamId);
+          void chrome.storage.session?.set({ [`${PENDING_STREAM_PREFIX}${tabId}`]: streamId }).catch(() => {});
+        });
+      }
+    } catch (error) {
+      console.warn('[Benchmate] action.onClicked getMediaStreamId threw:', error);
+    }
+  });
+}
 
 chrome.runtime.onInstalled.addListener((details) => {
   configureSidePanel();
@@ -42,6 +78,13 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isBackgroundCommand(message)) {
     const command = message as BackgroundCommand;
+    if (command.type === 'START_LISTENING' && !command.streamId && typeof command.tabId === 'number') {
+      const cached = pendingStreamIds.get(command.tabId);
+      if (cached) {
+        pendingStreamIds.delete(command.tabId);
+        (command as BackgroundCommand & { streamId?: string }).streamId = cached;
+      }
+    }
     void engine
       .handleRuntimeMessage(command, sender)
       .then((result) => sendResponse(result))

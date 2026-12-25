@@ -5,8 +5,7 @@
  * The model receives a compact JSON payload (video/session info, transcript,
  * kept moments, slide extractions, frame metadata) plus a strict system prompt
  * demanding one JSON object. If the model replies with non-JSON prose, the
- * prose becomes `contentMarkdown` and the timeline/review questions are filled
- * from the deterministic mock draft so generation never crashes.
+ * prose becomes `contentMarkdown` with no fabricated structured fields.
  */
 
 import { deriveConceptsFromMarkdown, normalizeConcepts } from '../../shared/graph';
@@ -24,9 +23,9 @@ import type {
   NoteSynthesizerInput,
   TranscriptSegment,
 } from '../types';
-import { buildMockNoteDraft, sampleEvenly } from '../mock/mock-note-synthesizer';
-import { cleanInline } from '../mock/mock-fixtures';
+import { cleanInline, sampleEvenly } from '../text-helpers';
 import {
+  SarvamApiError,
   bearerJsonHeaders,
   isRecord,
   resolveSarvamConfig,
@@ -45,6 +44,12 @@ export { SarvamApiError, type SarvamConfig } from './config';
 
 export const MAX_NOTE_TRANSCRIPT_SEGMENTS = 400;
 export const MAX_NOTE_TRANSCRIPT_CHARS = 120_000;
+export const MAX_NOTE_SEGMENT_CHARS = 900;
+export const MAX_NOTE_KEPT_MOMENTS = 60;
+export const MAX_NOTE_SLIDES = 24;
+export const MAX_NOTE_FRAMES = 24;
+export const MAX_NOTE_MOMENT_CHARS = 600;
+export const MAX_NOTE_SLIDE_TEXT_CHARS = 700;
 
 export const SARVAM_SYSTEM_PROMPT = [
   'You are an expert study-notes writer who turns lecture transcripts, kept moments and on-screen slide extractions into clear, well-structured Markdown study notes.',
@@ -116,7 +121,7 @@ export function buildSarvamNotePayload(input: NoteSynthesizerInput, noteLanguage
       id: safeString(segment.id),
       startTime: finiteNumber(segment.startTime),
       endTime: finiteNumber(segment.endTime),
-      text: safeString(segment.text),
+      text: safeString(segment.text).slice(0, MAX_NOTE_SEGMENT_CHARS),
     };
     const cost = JSON.stringify(item).length + 1;
     if (usedChars + cost > MAX_NOTE_TRANSCRIPT_CHARS) break;
@@ -126,7 +131,26 @@ export function buildSarvamNotePayload(input: NoteSynthesizerInput, noteLanguage
 
   const frames = (Array.isArray(input.frames) ? input.frames : [])
     .filter(Boolean)
+    .slice(0, MAX_NOTE_FRAMES)
     .map((frame) => ({ id: safeString(frame.id), timestamp: finiteNumber(frame.timestamp) }));
+
+  const keptMoments = (Array.isArray(input.kept) ? input.kept : [])
+    .filter(Boolean)
+    .slice(0, MAX_NOTE_KEPT_MOMENTS)
+    .map((moment) => ({
+      ...moment,
+      text: safeString(moment.text).slice(0, MAX_NOTE_MOMENT_CHARS),
+      reason: safeString(moment.reason).slice(0, 160),
+    }));
+
+  const slides = (Array.isArray(input.visionResults) ? input.visionResults : [])
+    .filter(Boolean)
+    .slice(0, MAX_NOTE_SLIDES)
+    .map((slide) => ({
+      ...slide,
+      extractedText: safeString(slide.extractedText).slice(0, MAX_NOTE_SLIDE_TEXT_CHARS),
+      summary: safeString(slide.summary).slice(0, 200),
+    }));
 
   return {
     video: {
@@ -144,9 +168,9 @@ export function buildSarvamNotePayload(input: NoteSynthesizerInput, noteLanguage
       chunkCount: finiteNumber(input.chunkCount),
     },
     transcript,
-    keptMoments: Array.isArray(input.kept) ? input.kept : [],
+    keptMoments,
     skippedCount: finiteNumber(input.skippedCount),
-    slides: Array.isArray(input.visionResults) ? input.visionResults : [],
+    slides,
     frames,
     generatedAt: safeString(input.generatedAt),
   };
@@ -354,50 +378,48 @@ export function parseSynthesizerReply(content: string, input: NoteSynthesizerInp
     if (candidate) obj = parseJsonRecord(candidate);
   }
 
+  const metadataTitle = cleanInline((input.metadata ?? ({} as VideoMetadata)).title).slice(0, 200);
+
   if (obj) {
-    let fallback: ReturnType<typeof buildMockNoteDraft> | null = null;
-    const getFallback = (): ReturnType<typeof buildMockNoteDraft> => {
-      if (!fallback) fallback = buildMockNoteDraft(input);
-      return fallback;
-    };
-
     const rawTitle = cleanInline(obj.title).slice(0, 200);
-    const title = rawTitle || getFallback().title;
-
     const rawContent =
       typeof obj.contentMarkdown === 'string' && obj.contentMarkdown.trim()
         ? obj.contentMarkdown.trim()
         : typeof obj.content_markdown === 'string' && obj.content_markdown.trim()
           ? obj.content_markdown.trim()
           : '';
-    const contentMarkdown = rawContent || getFallback().contentMarkdown;
 
     const timelineEntries = sanitizeTimelineEntries(obj.timelineEntries ?? obj.timeline_entries);
     const reviewQuestions = sanitizeReviewQuestions(obj.reviewQuestions ?? obj.review_questions);
     const explicitConcepts = normalizeConcepts(obj.concepts ?? obj.keyConcepts);
     const concepts =
-      explicitConcepts.length > 0 ? explicitConcepts : deriveConceptsFromMarkdown(contentMarkdown);
+      explicitConcepts.length > 0 ? explicitConcepts : deriveConceptsFromMarkdown(rawContent);
     const quiz = parseQuizFromReply(obj, reviewQuestions);
 
     return {
       parsed: true,
-      draft: { title, contentMarkdown, timelineEntries, reviewQuestions, concepts, quiz },
+      draft: {
+        title: rawTitle || metadataTitle || 'Study Notes',
+        contentMarkdown: rawContent,
+        timelineEntries,
+        reviewQuestions,
+        concepts,
+        quiz,
+      },
     };
   }
 
-  // Non-JSON reply: keep the prose as the note body, fill structure from mocks.
-  const fallback = buildMockNoteDraft(input);
+  // Non-JSON reply: keep the prose as the note body, without inventing structured fields.
   const prose = raw.trim();
-  const metadataTitle = cleanInline((input.metadata ?? ({} as VideoMetadata)).title);
   return {
     parsed: false,
     draft: {
-      title: metadataTitle || fallback.title,
-      contentMarkdown: prose || fallback.contentMarkdown,
-      timelineEntries: fallback.timelineEntries,
-      reviewQuestions: fallback.reviewQuestions,
-      concepts: fallback.concepts ?? [],
-      quiz: fallback.quiz ?? [],
+      title: metadataTitle || 'Study Notes',
+      contentMarkdown: prose,
+      timelineEntries: [],
+      reviewQuestions: [],
+      concepts: deriveConceptsFromMarkdown(prose),
+      quiz: [],
     },
   };
 }
@@ -419,9 +441,9 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
     const payload = buildSarvamNotePayload(input, noteLanguage);
     const requestBody = {
       model: SARVAM_NOTE_MODEL,
-      reasoning_effort: null,
+      reasoning_effort: 'low',
       temperature: 0.4,
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: SARVAM_SYSTEM_PROMPT },
         { role: 'user', content: JSON.stringify(payload) },
@@ -441,6 +463,9 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
 
     const content = extractAssistantContent(response);
     const { draft } = parseSynthesizerReply(content, input);
+    if (!draft.contentMarkdown.trim()) {
+      throw new SarvamApiError('Sarvam 105B returned an empty note.', { status: 0, retryable: true });
+    }
     return {
       title: draft.title,
       contentMarkdown: draft.contentMarkdown,

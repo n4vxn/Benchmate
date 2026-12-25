@@ -446,11 +446,11 @@ afterEach(() => {
  * engine with the short/casual visibility threshold disabled. Threshold
  * behavior has its own explicit tests below.
  */
-function createTestEngine(adapters?: AdapterRegistry, visibilityThresholdSeconds = 0) {
+function createTestEngine(adapters: AdapterRegistry = createAdapters(), visibilityThresholdSeconds = 0) {
   return new EngineClass(adapters, { visibilityThresholdSeconds });
 }
 
-function createEnv(adapters?: AdapterRegistry, visibilityThresholdSeconds = 0): FakeEnv {
+function createEnv(adapters: AdapterRegistry = createAdapters(), visibilityThresholdSeconds = 0): FakeEnv {
   const h = g.__ambientHarness as HarnessGlobals;
   const offscreen = h.offscreen;
   const engine = createTestEngine(adapters, visibilityThresholdSeconds);

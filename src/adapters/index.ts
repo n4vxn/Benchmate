@@ -17,7 +17,7 @@ import { SarvamMomentFilter } from './sarvam/sarvam-moment-filter';
 import { SarvamVision } from './sarvam/sarvam-vision';
 import { SarvamNoteSynthesizer } from './sarvam/sarvam-note-synthesizer';
 import { SarvamTranslator } from './sarvam/sarvam-translator';
-import { resolveSarvamConfig, type SarvamConfig } from './sarvam/config';
+import { resolveSarvamConfig, resolveSarvamRuntimeConfig, type SarvamConfig } from './sarvam/config';
 
 export * from './types';
 export { buildKeyterms, isKeytermStopword } from './keyterms';
@@ -110,12 +110,13 @@ export function createSarvamAdapters(config: SarvamConfig): AdapterRegistry {
 }
 
 /**
- * Chooses the real Sarvam registry when a non-empty API key is configured, and
- * the deterministic local mocks otherwise (no network calls without a key).
+ * Chooses the real Sarvam registry:
+ * - If a user API key is saved, calls `https://api.sarvam.ai` directly.
+ * - Otherwise routes through the Benchmate Cloudflare Worker proxy so every
+ *   feature works out of the box with zero key setup.
  */
 export function createAdaptersForSettings(apiKey: string): AdapterRegistry {
-  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
-  return key ? createSarvamAdapters({ apiKey: key }) : createAdapters();
+  return createSarvamAdapters(resolveSarvamRuntimeConfig(apiKey));
 }
 
 /** Convenience constants: provider ids reported by the default registry. */

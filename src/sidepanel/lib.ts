@@ -299,11 +299,11 @@ export function getHintText(mode: CardMode, rt: CaptureRuntimeView | null, captu
         ? 'Auto-draft cancelled — press play to continue listening, or Generate Note Now.'
         : 'Press play to start catching audio';
     case 'GENERATING':
-      return 'Drafting note from buffered audio…';
+      return 'Drafting your note…';
     case 'SAVED':
       return 'Note saved — press play to keep listening';
     case 'LISTENING':
-      return 'Listening along — audio is buffered in the background';
+      return 'Listening along in the background';
     case 'IDLE':
     default:
       return capturable

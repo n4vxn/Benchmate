@@ -3,15 +3,13 @@
  *
  * Each frame is uploaded as an extraction job (`sarvam-vision-v1`, basic mode,
  * JSON output), polled until completion, and its results reduced to readable
- * text + a heuristic kind. Any per-frame failure falls back to the local mock
- * placeholder so the note pipeline always receives one result per frame (in
- * the original frame order).
+ * text + a heuristic kind. Frames are analyzed with bounded concurrency; any
+ * failure surfaces as an error and preserves frame order on success.
  */
 
-import type { FrameRecord, VideoMetadata } from '../../shared/types';
+import type { FrameRecord } from '../../shared/types';
 import type { VisionAdapter, VisionInput, VisionResult } from '../types';
-import { buildMockVisionResults } from '../mock/mock-vision';
-import { cleanInline } from '../mock/mock-fixtures';
+import { cleanInline, mapWithConcurrency } from '../text-helpers';
 import {
   isRecord,
   resolveSarvamConfig,
@@ -33,6 +31,7 @@ export const SARVAM_DOC_AI_INSTRUCTIONS =
   'Extract visible code blocks, slide headings, bullet points, and math formulas verbatim.';
 export const MAX_VISION_EXTRACTED_CHARS = 800;
 export const MAX_VISION_SUMMARY_CHARS = 160;
+export const SARVAM_VISION_MAX_CONCURRENCY = 3;
 
 const FINAL_FAILURE_STATUSES = new Set(['failed', 'rejected']);
 const FINAL_SUCCESS_STATUSES = new Set(['completed', 'partially_completed']);
@@ -253,29 +252,8 @@ export class SarvamVision implements VisionAdapter {
 
   async analyzeFrames(input: VisionInput): Promise<VisionResult[]> {
     const frames = Array.isArray(input?.frames) ? input.frames.filter(Boolean) : [];
-    const metadata = input?.metadata ?? ({} as VideoMetadata);
-    const results: VisionResult[] = [];
-
-    for (const frame of frames) {
-      try {
-        results.push(await this.analyzeFrame(frame));
-      } catch {
-        // Never let one bad frame break the note: fall back to the local placeholder.
-        const fallback = buildMockVisionResults([frame], metadata)[0];
-        results.push(
-          fallback ?? {
-            frameId: typeof frame.id === 'string' ? frame.id : '',
-            timestamp: typeof frame.timestamp === 'number' && Number.isFinite(frame.timestamp) ? Math.max(0, frame.timestamp) : 0,
-            kind: 'unknown',
-            extractedText: '[Mock OCR] Frame placeholder (Sarvam Doc AI was unavailable).',
-            summary: 'Sarvam Doc AI placeholder: frame content was not read.',
-            confidence: 0.35,
-            provider: 'mock-vision',
-          },
-        );
-      }
-    }
-    return results;
+    if (frames.length === 0) return [];
+    return mapWithConcurrency(frames, SARVAM_VISION_MAX_CONCURRENCY, (frame) => this.analyzeFrame(frame));
   }
 
   private async analyzeFrame(frame: FrameRecord): Promise<VisionResult> {

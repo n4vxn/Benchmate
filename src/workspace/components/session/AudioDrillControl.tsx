@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Headphones, SkipForward, Stop } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { generateSpeechTrack, speakWithBrowser, stopBrowserSpeech } from '../../lib/audio';
+import { toast } from 'sonner';
+import { generateSpeechTrack } from '../../lib/audio';
 import type { QuizItem } from './QuizRunner';
 
 export interface AudioDrillControlProps {
@@ -15,7 +16,7 @@ type DrillPhase = 'question' | 'thinking' | 'answer';
 /**
  * Hands-free Audio Flashcard Drill:
  * Reads question → 3-second thinking pause → reads answer → next card.
- * Uses Sarvam Bulbul v3 when an API key is saved, or browser SpeechSynthesis offline.
+ * Uses Sarvam Bulbul v3 and surfaces failures explicitly.
  */
 export function AudioDrillControl({ items, languageCode = 'en-IN' }: AudioDrillControlProps) {
   const [active, setActive] = useState(false);
@@ -39,7 +40,6 @@ export function AudioDrillControl({ items, languageCode = 'en-IN' }: AudioDrillC
     }
     disposeRef.current?.();
     disposeRef.current = null;
-    stopBrowserSpeech();
   }, []);
 
   const stopDrill = useCallback(() => {
@@ -59,38 +59,24 @@ export function AudioDrillControl({ items, languageCode = 'en-IN' }: AudioDrillC
   const speakSegment = useCallback(
     async (text: string): Promise<void> => {
       if (cancelledRef.current) return;
-      try {
-        const track = await generateSpeechTrack(text, languageCode);
-        if (cancelledRef.current) {
-          track.dispose();
-          return;
-        }
-        if (track.url) {
-          disposeRef.current = track.dispose;
-          await new Promise<void>((resolve) => {
-            const audio = new Audio(track.url!);
-            audioRef.current = audio;
-            const finish = () => {
-              audioRef.current = null;
-              track.dispose();
-              disposeRef.current = null;
-              resolve();
-            };
-            audio.onended = finish;
-            audio.onerror = finish;
-            void audio.play().catch(finish);
-          });
-          return;
-        }
-      } catch {
-        // Fallback to browser voice if Bulbul request fails.
+      const track = await generateSpeechTrack(text, languageCode);
+      if (cancelledRef.current) {
+        track.dispose();
+        return;
       }
-      if (cancelledRef.current) return;
+      disposeRef.current = track.dispose;
       await new Promise<void>((resolve) => {
-        speakWithBrowser(text, languageCode, {
-          onEnd: resolve,
-          onError: resolve,
-        });
+        const audio = new Audio(track.url);
+        audioRef.current = audio;
+        const finish = () => {
+          audioRef.current = null;
+          track.dispose();
+          disposeRef.current = null;
+          resolve();
+        };
+        audio.onended = finish;
+        audio.onerror = finish;
+        void audio.play().catch(finish);
       });
     },
     [languageCode],
@@ -106,27 +92,35 @@ export function AudioDrillControl({ items, languageCode = 'en-IN' }: AudioDrillC
       const card = items[cardIndex]!;
       setIndex(cardIndex);
       setPhase('question');
-      await speakSegment(`Question ${cardIndex + 1}. ${card.question}`);
-      if (cancelledRef.current) return;
-
-      setPhase('thinking');
-      for (let sec = 3; sec >= 1; sec -= 1) {
+      try {
+        await speakSegment(`Question ${cardIndex + 1}. ${card.question}`);
         if (cancelledRef.current) return;
-        setCountdown(sec);
+
+        setPhase('thinking');
+        for (let sec = 3; sec >= 1; sec -= 1) {
+          if (cancelledRef.current) return;
+          setCountdown(sec);
+          await new Promise<void>((resolve) => {
+            timerRef.current = window.setTimeout(resolve, 1000);
+          });
+        }
+        if (cancelledRef.current) return;
+
+        setPhase('answer');
+        await speakSegment(`Answer: ${card.answer}`);
+        if (cancelledRef.current) return;
+
         await new Promise<void>((resolve) => {
-          timerRef.current = window.setTimeout(resolve, 1000);
+          timerRef.current = window.setTimeout(resolve, 600);
+        });
+        void runCard(cardIndex + 1);
+      } catch (error) {
+        if (cancelledRef.current) return;
+        stopDrill();
+        toast.error(error instanceof Error ? error.message : 'Could not play the audio drill.', {
+          duration: 6500,
         });
       }
-      if (cancelledRef.current) return;
-
-      setPhase('answer');
-      await speakSegment(`Answer: ${card.answer}`);
-      if (cancelledRef.current) return;
-
-      await new Promise<void>((resolve) => {
-        timerRef.current = window.setTimeout(resolve, 600);
-      });
-      void runCard(cardIndex + 1);
     },
     [items, speakSegment, stopDrill],
   );

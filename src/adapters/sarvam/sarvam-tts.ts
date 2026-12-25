@@ -7,6 +7,7 @@
  * playback is one continuous track.
  */
 
+import { mapWithConcurrency } from '../text-helpers';
 import {
   SarvamApiError,
   isRecord,
@@ -20,6 +21,7 @@ import {
 export const SARVAM_TTS_MODEL = 'bulbul:v3';
 export const SARVAM_TTS_PATH = '/text-to-speech';
 export const SARVAM_TTS_MAX_CHARS = 2400;
+export const SARVAM_TTS_MAX_CONCURRENCY = 3;
 export const SARVAM_TTS_SAMPLE_RATE = 22050;
 export const SARVAM_TTS_DEFAULT_SPEAKER = 'shubh';
 export const SARVAM_TTS_COHOST_SPEAKER = 'ritu';
@@ -245,8 +247,7 @@ export class SarvamTts {
       : 1.0;
     const sampleRate = options.sampleRate ?? SARVAM_TTS_SAMPLE_RATE;
 
-    const wavParts: Uint8Array[] = [];
-    for (const chunk of chunks) {
+    const audioGroups = await mapWithConcurrency(chunks, SARVAM_TTS_MAX_CONCURRENCY, async (chunk) => {
       const response = await sarvamFetchJson<RawTtsResponse>(
         this.config,
         SARVAM_TTS_PATH,
@@ -271,12 +272,17 @@ export class SarvamTts {
           retryable: false,
         });
       }
-
-      for (const b64 of response.audios) {
-        if (typeof b64 === 'string' && b64.trim()) {
-          wavParts.push(decodeBase64Bytes(b64));
-        }
-      }
+      return response.audios.filter((b64): b64 is string => typeof b64 === 'string' && b64.trim().length > 0);
+    });
+    const wavParts: Uint8Array[] = [];
+    for (const group of audioGroups) {
+      for (const b64 of group) wavParts.push(decodeBase64Bytes(b64));
+    }
+    if (wavParts.length === 0) {
+      throw new SarvamApiError('Sarvam Bulbul TTS: no audio returned in response', {
+        status: 200,
+        retryable: false,
+      });
     }
 
     const wavBytes = concatWavBuffers(wavParts, 120, sampleRate);

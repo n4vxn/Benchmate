@@ -524,7 +524,7 @@ export function TopBar({
             <DropdownMenuSeparator />
             {recentUpdates.length === 0 ? (
               <p className="px-2 py-4 text-center text-[12px] text-[var(--text-tertiary)]">
-                No sessions yet. Load the sample library from Home.
+                No sessions yet. Watch a lecture with Benchmate to get started.
               </p>
             ) : (
               recentUpdates.map((entry) => (

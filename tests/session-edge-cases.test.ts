@@ -19,8 +19,8 @@ import {
   loadRecentSessions,
   loadReviewItems,
   loadVisibleLibrary,
-  seedDemoLibrary,
 } from '../src/workspace/data';
+import { seedDemoLibrary } from '../src/workspace/data/demoData';
 
 /* -------------------------------------------------------------------------- */
 /* Fixtures                                                                   */

@@ -3,10 +3,9 @@
  *
  * Uses Sarvam's hosted `embeddinggemma-2` (`POST /v2/embeddings`) to turn
  * lecture transcripts and note sections into 768-dim vectors cached right in
- * IndexedDB (`embeddings` store). When a Sarvam key is configured, both
- * Session Chat and Library Chat retrieve the closest moments semantically and
- * answer with Sarvam-105B. Without a key (or offline), everything falls back
- * gracefully to the existing local matcher in `./chat`.
+ * IndexedDB (`embeddings` store). Both Session Chat and Library Chat retrieve
+ * the closest moments semantically and answer with Sarvam-105B. Failures
+ * surface as errors so the UI can show an explicit alert.
  */
 
 import {
@@ -16,10 +15,11 @@ import {
   resolveSarvamRuntimeConfig,
   type RetrievedExcerpt,
 } from '../../adapters/sarvam';
+import { mapWithConcurrency } from '../../adapters/text-helpers';
 import { formatTimestamp } from '../../shared/format';
 import { loadSettings } from '../../shared/settings';
 import { STORE_NAMES, openDatabase, requestToPromise, transactionDone } from '../../storage/db';
-import { answerLibraryQuestion, answerSessionQuestion, type ChatAnswer } from './chat';
+import type { ChatAnswer } from './chat';
 import { flattenLibrary, loadSessionBundle, loadVisibleLibrary } from './sessionLoader';
 import type { ChatCitation, SessionBundle } from './types';
 
@@ -46,6 +46,10 @@ interface CandidateChunk {
   text: string;
   textHash: string;
 }
+
+export const MAX_SESSION_EMBEDDING_CHUNKS = 240;
+export const MAX_LIBRARY_SESSIONS_INDEXED = 40;
+export const MAX_INDEXING_CONCURRENCY = 3;
 
 function simpleHash(input: string): string {
   let h = 2166136261;
@@ -111,7 +115,7 @@ function buildSessionChunks(bundle: SessionBundle): CandidateChunk[] {
     });
   }
 
-  return chunks.slice(0, 64);
+  return chunks.slice(0, MAX_SESSION_EMBEDDING_CHUNKS);
 }
 
 async function loadStoredEmbeddings(sessionId: string): Promise<EmbeddingRecord[]> {
@@ -186,7 +190,7 @@ export async function ensureSessionEmbeddings(
 }
 
 export interface SemanticChatResult extends ChatAnswer {
-  mode: 'embeddinggemma-2' | 'local';
+  mode: 'embeddinggemma-2';
 }
 
 function toCitations(hits: readonly { record: EmbeddingRecord; score: number }[]): ChatCitation[] {
@@ -219,8 +223,8 @@ async function resolveApiKey(explicitKey?: string): Promise<string> {
 
 /**
  * Answers a question over ONE lecture using EmbeddingGemma 2 retrieval +
- * Sarvam-105B synthesis when a Sarvam API key is saved; falls back to the
- * local matcher otherwise.
+ * Sarvam-105B synthesis. Throws a readable error when retrieval or answering
+ * fails; never substitutes a local fallback answer.
  */
 export async function answerSessionQuestionSmart(
   bundle: SessionBundle,
@@ -230,45 +234,43 @@ export async function answerSessionQuestionSmart(
   const apiKey = await resolveApiKey(explicitApiKey);
   const sarvamConfig = resolveSarvamRuntimeConfig(apiKey);
 
-  try {
-    const [records, queryVector] = await Promise.all([
-      ensureSessionEmbeddings(bundle, apiKey),
-      new SarvamEmbeddings(sarvamConfig).embedQuery(question),
-    ]);
+  const [records, queryVector] = await Promise.all([
+    ensureSessionEmbeddings(bundle, apiKey),
+    new SarvamEmbeddings(sarvamConfig).embedQuery(question),
+  ]);
 
-    const ranked = records
-      .map((record) => ({ record, score: cosineSimilarity(queryVector, record.vector) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+  const ranked = records
+    .map((record) => ({ record, score: cosineSimilarity(queryVector, record.vector) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6);
 
-    if (ranked.length === 0) {
-      const fallback = answerSessionQuestion(bundle, question);
-      return { ...fallback, mode: 'local' };
-    }
-
-    const excerpts: RetrievedExcerpt[] = ranked.map(({ record, score }) => ({
-      sessionTitle: record.sessionTitle,
-      timestampLabel: record.label,
-      text: record.text,
-      score,
-    }));
-
-    const responder = new SarvamChatResponder(sarvamConfig);
-    const text = await responder.answer(question, excerpts, bundle.session.title || 'this lecture');
-    return {
-      text: text || answerSessionQuestion(bundle, question).text,
-      citations: toCitations(ranked.slice(0, 4)),
-      mode: 'embeddinggemma-2',
-    };
-  } catch {
-    const fallback = answerSessionQuestion(bundle, question);
-    return { ...fallback, mode: 'local' };
+  if (ranked.length === 0) {
+    throw new Error('This lecture has no notes or transcript to ask about yet.');
   }
+
+  const excerpts: RetrievedExcerpt[] = ranked.map(({ record, score }) => ({
+    sessionTitle: record.sessionTitle,
+    timestampLabel: record.label,
+    text: record.text,
+    score,
+  }));
+
+  const responder = new SarvamChatResponder(sarvamConfig);
+  const text = await responder.answer(question, excerpts, bundle.session.title || 'this lecture');
+  if (!text.trim()) {
+    throw new Error('The answer came back empty. Try asking again in a moment.');
+  }
+  return {
+    text,
+    citations: toCitations(ranked.slice(0, 4)),
+    mode: 'embeddinggemma-2',
+  };
 }
 
 /**
  * Answers a question across the ENTIRE lecture library using EmbeddingGemma 2
- * retrieval + Sarvam-105B synthesis when a Sarvam API key is saved.
+ * retrieval + Sarvam-105B synthesis. Throws a readable error when retrieval or
+ * answering fails; never substitutes a local fallback answer.
  */
 export async function answerLibraryQuestionSmart(
   question: string,
@@ -277,52 +279,48 @@ export async function answerLibraryQuestionSmart(
   const apiKey = await resolveApiKey(explicitApiKey);
   const sarvamConfig = resolveSarvamRuntimeConfig(apiKey);
 
-  try {
-    const library = await loadVisibleLibrary();
-    const sessions = flattenLibrary(library).slice(0, 12);
-    if (sessions.length === 0) {
-      const fallback = await answerLibraryQuestion(question);
-      return { ...fallback, mode: 'local' };
-    }
-
-    const bundles = (
-      await Promise.all(sessions.map((s) => loadSessionBundle(s.item.id)))
-    ).filter((b): b is SessionBundle => b !== null);
-
-    const [allRecordsNested, queryVector] = await Promise.all([
-      Promise.all(bundles.map((b) => ensureSessionEmbeddings(b, apiKey))),
-      new SarvamEmbeddings(sarvamConfig).embedQuery(question),
-    ]);
-
-    const ranked = allRecordsNested
-      .flat()
-      .map((record) => ({ record, score: cosineSimilarity(queryVector, record.vector) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
-
-    if (ranked.length === 0) {
-      const fallback = await answerLibraryQuestion(question);
-      return { ...fallback, mode: 'local' };
-    }
-
-    const excerpts: RetrievedExcerpt[] = ranked.map(({ record, score }) => ({
-      sessionTitle: record.sessionTitle,
-      timestampLabel: record.label,
-      text: record.text,
-      score,
-    }));
-
-    const responder = new SarvamChatResponder(sarvamConfig);
-    const text = await responder.answer(question, excerpts, 'your lecture library');
-    return {
-      text: text || (await answerLibraryQuestion(question)).text,
-      citations: toCitations(ranked.slice(0, 4)),
-      mode: 'embeddinggemma-2',
-    };
-  } catch {
-    const fallback = await answerLibraryQuestion(question);
-    return { ...fallback, mode: 'local' };
+  const library = await loadVisibleLibrary();
+  const sessions = flattenLibrary(library).slice(0, MAX_LIBRARY_SESSIONS_INDEXED);
+  if (sessions.length === 0) {
+    throw new Error('Your library is empty. Watch a lecture with Benchmate, then ask me about your sessions.');
   }
+
+  const bundles = (
+    await mapWithConcurrency(sessions, MAX_INDEXING_CONCURRENCY, async (s) => loadSessionBundle(s.item.id))
+  ).filter((b): b is SessionBundle => b !== null);
+
+  const [allRecordsNested, queryVector] = await Promise.all([
+    mapWithConcurrency(bundles, MAX_INDEXING_CONCURRENCY, (b) => ensureSessionEmbeddings(b, apiKey)),
+    new SarvamEmbeddings(sarvamConfig).embedQuery(question),
+  ]);
+
+  const ranked = allRecordsNested
+    .flat()
+    .map((record) => ({ record, score: cosineSimilarity(queryVector, record.vector) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6);
+
+  if (ranked.length === 0) {
+    throw new Error('Your sessions do not have notes or transcripts to ask about yet.');
+  }
+
+  const excerpts: RetrievedExcerpt[] = ranked.map(({ record, score }) => ({
+    sessionTitle: record.sessionTitle,
+    timestampLabel: record.label,
+    text: record.text,
+    score,
+  }));
+
+  const responder = new SarvamChatResponder(sarvamConfig);
+  const text = await responder.answer(question, excerpts, 'your lecture library');
+  if (!text.trim()) {
+    throw new Error('The answer came back empty. Try asking again in a moment.');
+  }
+  return {
+    text,
+    citations: toCitations(ranked.slice(0, 4)),
+    mode: 'embeddinggemma-2',
+  };
 }
 
 /**

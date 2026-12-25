@@ -15,7 +15,6 @@ import {
 import { STORAGE_LOCAL_SETTINGS_KEY } from '../shared/constants';
 import type { BackgroundCommand, CommandResult, EngineSnapshot, LibraryData, TranscriptMode } from '../shared/types';
 import { errorMessage, isRecord } from '../shared/ui-utils';
-import { loadRecentSessions, seedDemoLibrary } from '@/workspace/data';
 import {
   audioHandlingToastLabel,
   formatFailure,
@@ -24,7 +23,6 @@ import {
   isEngineSnapshot,
   isCapturableTabUrl,
   isLibraryData,
-  openWorkspaceSafe,
   parseTab,
   requestTabCaptureStreamId,
   sendCommand,
@@ -50,7 +48,6 @@ export interface SidepanelController {
   settings: AppSettings | null;
   settingsLoaded: boolean;
   onboardingVisible: boolean;
-  demoBusy: boolean;
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings | null>;
   onPrimary: () => void;
   onCaptureFrame: () => void;
@@ -59,7 +56,6 @@ export interface SidepanelController {
   onRefreshLibrary: () => void;
   onSetAudioMode: (mode: TranscriptMode) => void;
   onSetNoteLanguage: (code: string) => void;
-  onTryDemo: () => void;
 }
 
 interface SnapshotView {
@@ -68,15 +64,6 @@ interface SnapshotView {
 }
 
 const LOG_PREFIX = '[Ambient Notes]';
-const DEMO_DISMISS_KEY = 'ambient-notes.onboarding.demoDismissed';
-
-function readDemoDismissed(): boolean {
-  try {
-    return window.sessionStorage.getItem(DEMO_DISMISS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 function isSettingsStorageChange(changes: Record<string, chrome.storage.StorageChange>, areaName: string): boolean {
   return areaName === 'local' && Object.prototype.hasOwnProperty.call(changes, STORAGE_LOCAL_SETTINGS_KEY);
@@ -94,8 +81,6 @@ export function useSidepanel(): SidepanelController {
   const [busy, setBusy] = useState<Record<BusyKey, boolean>>({ frame: false, generate: false, cancel: false });
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [demoBusy, setDemoBusy] = useState(false);
-  const [demoDismissed, setDemoDismissedState] = useState<boolean>(() => readDemoDismissed());
 
   /* --------------------------- Mutable mirrors ---------------------------- */
 
@@ -104,19 +89,6 @@ export function useSidepanel(): SidepanelController {
   const tabInitialisedRef = useRef(false);
   const primaryBusyRef = useRef(false);
   const busyRef = useRef<Record<BusyKey, boolean>>({ frame: false, generate: false, cancel: false });
-  const demoBusyRef = useRef(false);
-  const demoDismissedRef = useRef(demoDismissed);
-
-  const setDemoDismissed = useCallback((value: boolean) => {
-    demoDismissedRef.current = value;
-    setDemoDismissedState(value);
-    try {
-      if (value) window.sessionStorage.setItem(DEMO_DISMISS_KEY, '1');
-      else window.sessionStorage.removeItem(DEMO_DISMISS_KEY);
-    } catch {
-      // sessionStorage unavailable: dismissal still holds for this React tree.
-    }
-  }, []);
 
   /* Request tickets: a response is applied only while it is the freshest one. */
   const stateTicketSeq = useRef(0);
@@ -245,16 +217,10 @@ export function useSidepanel(): SidepanelController {
 
   /* ------------------------------- Settings ------------------------------- */
 
-  const applySettings = useCallback(
-    (incoming: AppSettings) => {
-      setSettings(incoming);
-      setSettingsLoaded(true);
-      // A stored key means onboarding is done; forget any demo dismissal so clearing
-      // the key later (Workspace → Settings) brings onboarding back.
-      if (incoming.apiKey.trim() !== '' && demoDismissedRef.current) setDemoDismissed(false);
-    },
-    [setDemoDismissed],
-  );
+  const applySettings = useCallback((incoming: AppSettings) => {
+    setSettings(incoming);
+    setSettingsLoaded(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -466,29 +432,40 @@ export function useSidepanel(): SidepanelController {
     primaryBusyRef.current = true;
     setPrimaryBusy('start');
     try {
+      // Try to request tabCapture streamId in the click gesture; if the side
+      // panel itself lacks activeTab, let the background worker use the
+      // streamId cached during `chrome.action.onClicked`.
+      let streamId: string | undefined;
+      try {
+        streamId = await requestTabCaptureStreamId(tabId);
+      } catch {
+        streamId = undefined;
+      }
+
       let ticket = (stateTicketSeq.current += 1);
-      let result = await sendCommand<EngineSnapshot>({ target: 'background', type: 'START_LISTENING', tabId });
+      let result = await sendCommand<EngineSnapshot>({
+        target: 'background',
+        type: 'START_LISTENING',
+        tabId,
+        ...(streamId ? { streamId } : {}),
+      });
 
       if (!result.ok && result.code === 'GESTURE_REQUIRED') {
-        // The background could not use the click gesture: obtain the tabCapture
-        // stream id here, while the gesture is still active, and retry once.
-        console.info(LOG_PREFIX, 'Background asked for a tabCapture stream id; requesting it from the panel');
-        let streamId: string;
         try {
-          streamId = await requestTabCaptureStreamId(tabId);
+          const retryStreamId = await requestTabCaptureStreamId(tabId);
+          ticket = (stateTicketSeq.current += 1);
+          result = await sendCommand<EngineSnapshot>({
+            target: 'background',
+            type: 'START_LISTENING',
+            tabId,
+            streamId: retryStreamId,
+          });
         } catch (error) {
           const text = `Could not access this tab’s audio: ${errorMessage(error)}`;
           console.error(LOG_PREFIX, text);
           toast.error(text, { id: `sp-error|${text}`, duration: 7000 });
           return;
         }
-        ticket = (stateTicketSeq.current += 1);
-        result = await sendCommand<EngineSnapshot>({
-          target: 'background',
-          type: 'START_LISTENING',
-          tabId,
-          streamId,
-        });
       }
 
       if (!result.ok) {
@@ -561,8 +538,8 @@ export function useSidepanel(): SidepanelController {
       }
       if (isEngineSnapshot(result.data)) applySnapshotWithTicket(result.data, ticket);
       if (result.data.runtime.state === 'GENERATING') {
-        toast.info('Drafting a note from the buffered audio…', {
-          id: 'sp-info|Drafting a note from the buffered audio…',
+        toast.info('Drafting your note…', {
+          id: 'sp-info|Drafting your note…',
           duration: 5200,
         });
       } else {
@@ -613,41 +590,6 @@ export function useSidepanel(): SidepanelController {
       setBusyFlag('cancel', false);
     }
   }, [applySnapshotWithTicket, reportFailure, setBusyFlag]);
-
-  const tryDemo = useCallback(async () => {
-    if (demoBusyRef.current) return;
-    demoBusyRef.current = true;
-    setDemoBusy(true);
-    try {
-      await seedDemoLibrary();
-      let sessionId: string | undefined;
-      try {
-        const recent = await loadRecentSessions(1);
-        sessionId = recent[0]?.sessionId;
-      } catch (error) {
-        console.warn(LOG_PREFIX, `Could not read recent sessions for the demo: ${errorMessage(error)}`);
-      }
-
-      setDemoDismissed(true);
-      openWorkspaceSafe(sessionId ? { sessionId } : {});
-      toast.success('Sample library ready — opening the workspace.', {
-        id: 'sp-success|Sample library ready',
-        duration: 4500,
-      });
-
-      if (hasChromeRuntime()) {
-        scheduleLibraryRefresh(50);
-        void fetchEngineState(tabRef.current?.id ?? null);
-      }
-    } catch (error) {
-      const text = `Could not load the sample library: ${errorMessage(error)}`;
-      console.error(LOG_PREFIX, text);
-      toast.error(text, { id: `sp-error|${text}`, duration: 7000 });
-    } finally {
-      demoBusyRef.current = false;
-      setDemoBusy(false);
-    }
-  }, [fetchEngineState, scheduleLibraryRefresh, setDemoDismissed]);
 
   /* ------------------------------ Subscriptions --------------------------- */
 
@@ -723,8 +665,7 @@ export function useSidepanel(): SidepanelController {
 
   /* --------------------------------- Output ------------------------------- */
 
-  const onboardingVisible =
-    settingsLoaded && settings !== null && settings.apiKey.trim() === '' && !demoDismissed;
+  const onboardingVisible = settingsLoaded && settings !== null && settings.apiKey.trim() === '';
 
   return {
     tab,
@@ -740,7 +681,6 @@ export function useSidepanel(): SidepanelController {
     settings,
     settingsLoaded,
     onboardingVisible,
-    demoBusy,
     updateSettings,
     onPrimary: handlePrimary,
     onCaptureFrame: () => {
@@ -760,9 +700,6 @@ export function useSidepanel(): SidepanelController {
     },
     onSetNoteLanguage: (code) => {
       void setNoteLanguage(code);
-    },
-    onTryDemo: () => {
-      void tryDemo();
     },
   };
 }

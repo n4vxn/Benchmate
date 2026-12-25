@@ -66,6 +66,9 @@ export class AudioCaptureController {
   private trackEndedHandled = false;
 
   private recorder: MediaRecorder | null = null;
+  private rotateTimer: number | null = null;
+  private rotating = false;
+  private pausedByCommand = false;
   private activeRun: RecorderRun | null = null;
   private sessionId: string | null = null;
   private clock: RecorderClock = {
@@ -122,11 +125,13 @@ export class AudioCaptureController {
         // Idempotent "ensure recording" command: if a pause left the recorder
         // paused, resume it; if already recording, report the active run.
         if (this.recorder.state === 'paused') {
+          this.pausedByCommand = false;
           try {
             this.recorder.resume();
           } catch (error) {
             this.emitError(`Could not resume recorder: ${errorMessage(error)}`, false);
           }
+          this.scheduleRotation(this.activeRun);
         }
         return {
           started: true,
@@ -147,6 +152,8 @@ export class AudioCaptureController {
   pauseRecording(): Promise<OffscreenStartData> {
     return this.enqueue(async () => {
       const rec = this.recorder;
+      this.pausedByCommand = true;
+      this.clearRotationTimer();
       if (rec && rec.state === 'recording') {
         try {
           rec.pause();
@@ -336,19 +343,89 @@ export class AudioCaptureController {
     };
   }
 
+  private clearRotationTimer(): void {
+    if (this.rotateTimer !== null) {
+      window.clearTimeout(this.rotateTimer);
+      this.rotateTimer = null;
+    }
+  }
+
+  /**
+   * Rotates to a fresh MediaRecorder every `timesliceMs` so EVERY emitted chunk
+   * (#0, #1, #2, ...) is a complete, standalone WebM/Opus file with its own
+   * EBML header. Without rotation, Chrome's `recorder.start(timeslice)` omits
+   * headers on chunks #1+, causing STT APIs to fail or return empty.
+   */
+  private scheduleRotation(run: RecorderRun): void {
+    this.clearRotationTimer();
+    if (run.finalized || this.pausedByCommand || !this.stream) return;
+    this.rotateTimer = window.setTimeout(() => {
+      this.rotateTimer = null;
+      if (run.finalized || this.pausedByCommand || !this.stream) return;
+      const oldRec = this.recorder;
+      if (!oldRec || oldRec.state !== 'recording') return;
+      this.rotating = true;
+      try {
+        oldRec.stop();
+      } catch {
+        this.rotating = false;
+      }
+    }, this.timesliceMs);
+  }
+
+  private createSegmentRecorder(run: RecorderRun, mimeType: string): MediaRecorder {
+    if (!this.stream) throw new Error('Cannot start recording without a captured media stream.');
+    const recorder = mimeType
+      ? new MediaRecorder(this.stream, { mimeType, audioBitsPerSecond: 96000 })
+      : new MediaRecorder(this.stream, { audioBitsPerSecond: 96000 });
+
+    const segmentParts: Blob[] = [];
+    recorder.ondataavailable = (event: BlobEvent) => {
+      if (event.data && event.data.size > 0) {
+        segmentParts.push(event.data);
+      }
+    };
+    recorder.onerror = (event: Event) => {
+      const maybeError = (event as Event & { error?: DOMException }).error;
+      const message = maybeError?.message || 'MediaRecorder encountered an unknown error.';
+      run.stopReason = 'error';
+      this.emitError(`Recorder error: ${message}`, false);
+    };
+    recorder.onstop = () => {
+      if (segmentParts.length > 0) {
+        const cleanMime = (recorder.mimeType || this.mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+        const fullBlob = new Blob(segmentParts, { type: cleanMime });
+        if (fullBlob.size > 0) {
+          this.handleChunkData(run, cleanMime, fullBlob);
+        }
+      }
+      if (this.rotating && !run.finalized && !this.pausedByCommand && this.stream) {
+        this.rotating = false;
+        try {
+          const nextRec = this.createSegmentRecorder(run, mimeType);
+          this.recorder = nextRec;
+          nextRec.start();
+          this.scheduleRotation(run);
+        } catch (error) {
+          this.emitError(`Segment rotation failed: ${errorMessage(error)}`, false);
+          void this.finalizeRun(run, recorder);
+        }
+        return;
+      }
+      this.rotating = false;
+      void this.finalizeRun(run, recorder);
+    };
+
+    return recorder;
+  }
+
   private startNewRecorder(sessionId: string): RecorderRun {
     if (!this.stream) throw new Error('Cannot start recording without a captured media stream.');
 
     const mimeType = pickMimeType();
-    this.mimeType = mimeType || 'audio/webm';
-    let recorder: MediaRecorder;
-    try {
-      recorder = mimeType
-        ? new MediaRecorder(this.stream, { mimeType, audioBitsPerSecond: 96000 })
-        : new MediaRecorder(this.stream, { audioBitsPerSecond: 96000 });
-    } catch (error) {
-      throw new Error(`MediaRecorder could not be created: ${errorMessage(error)}`);
-    }
+    this.mimeType = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+    this.pausedByCommand = false;
+    this.rotating = false;
 
     let resolveStop!: (data: OffscreenStopData) => void;
     const stopPromise = new Promise<OffscreenStopData>((resolve) => {
@@ -367,26 +444,20 @@ export class AudioCaptureController {
       finalized: false,
     };
 
-    recorder.ondataavailable = (event: BlobEvent) => {
-      if (event.data && event.data.size > 0) {
-        this.handleChunkData(run, recorder.mimeType || this.mimeType, event.data);
-      }
-    };
-    recorder.onerror = (event: Event) => {
-      const maybeError = (event as Event & { error?: DOMException }).error;
-      const message = maybeError?.message || 'MediaRecorder encountered an unknown error.';
-      run.stopReason = 'error';
-      this.emitError(`Recorder error: ${message}`, false);
-    };
-    recorder.onstop = () => {
-      void this.finalizeRun(run, recorder);
-    };
+    let recorder: MediaRecorder;
+    try {
+      recorder = this.createSegmentRecorder(run, mimeType);
+    } catch (error) {
+      throw new Error(`MediaRecorder could not be created: ${errorMessage(error)}`);
+    }
 
     this.recorder = recorder;
     this.activeRun = run;
     try {
-      recorder.start(this.timesliceMs);
+      recorder.start();
+      this.scheduleRotation(run);
     } catch (error) {
+      this.clearRotationTimer();
       this.recorder = null;
       this.activeRun = null;
       throw new Error(`MediaRecorder.start failed: ${errorMessage(error)}`);
@@ -397,6 +468,9 @@ export class AudioCaptureController {
   }
 
   private async stopActiveRecorder(reason: StopReason): Promise<OffscreenStopData> {
+    this.clearRotationTimer();
+    this.rotating = false;
+    this.pausedByCommand = false;
     const rec = this.recorder;
     const run = this.activeRun;
     if (!rec || !run) {

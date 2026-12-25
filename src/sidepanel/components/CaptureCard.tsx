@@ -244,7 +244,7 @@ export function CaptureCard({
     runtimeShown && rt !== null && (rt.sessionId !== null || rt.captureAttached || rt.state !== 'IDLE');
   const chunksLabel = metricsAvailable && rt ? String(rt.chunkCount) : '—';
   const bufferedLabel = metricsAvailable && rt ? formatDurationWords(rt.bufferedSeconds) : '—';
-  const bufferedTitle = metricsAvailable && rt ? `${formatTimestamp(rt.bufferedSeconds)} of buffered audio` : bufferedLabel;
+  const bufferedTitle = metricsAvailable && rt ? `${formatTimestamp(rt.bufferedSeconds)} recorded` : bufferedLabel;
   const timeLabel =
     metricsAvailable && rt && rt.video !== null && rt.duration > 0
       ? `${formatTimestamp(rt.currentTime)} / ${formatTimestamp(rt.duration)}`
@@ -274,7 +274,7 @@ export function CaptureCard({
       : metricsAvailable && rt && rt.currentTime > 0
         ? formatTimestamp(rt.currentTime)
         : '--:--';
-  const islandChunks = metricsAvailable && rt ? `${rt.chunkCount} chunk${rt.chunkCount === 1 ? '' : 's'}` : 'No chunks';
+  const islandChunks = metricsAvailable && rt ? `${rt.chunkCount} clip${rt.chunkCount === 1 ? '' : 's'}` : 'No clips';
   const islandStateLabel = loading ? 'LOADING' : (AI_STATES[aiKey]?.label ?? 'Standby');
 
   /* Rolling transcript preview (only for a session that is attached). */
@@ -314,44 +314,24 @@ export function CaptureCard({
   const generateIsBusy = generateBusy || generatingActive;
   const notAttachedHint = 'Start listening on this tab first';
 
-  /* Beautiful-UI ThinkingTrace steps while listening / armed (never fakes completion). */
-  const showListeningTrace = attachedRuntime && (rt.state === 'LISTENING' || rt.state === 'ARMED');
-  const autoDraftNote =
-    rt && rt.pauseThresholdSeconds === 'manual'
-      ? 'Manual — use Generate Note when ready'
-      : rt
-        ? `Drafts after a ${rt.pauseThresholdSeconds}s pause`
-        : '';
-  const listeningSteps: ThinkingStep[] = attachedRuntime
-    ? [
-        {
-          id: 'buffer',
-          label: 'Buffered audio',
-          detail: rt.bufferedSeconds > 0 ? `${formatDurationWords(rt.bufferedSeconds)} captured` : 'Waiting for playback audio',
-          state: rt.bufferedSeconds > 0 ? 'done' : rt.state === 'LISTENING' ? 'active' : 'pending',
-        },
-        {
-          id: 'transcribe',
-          label: 'Rolling transcription',
-          detail: rt.chunkCount > 0 ? `${rt.chunkCount} chunk${rt.chunkCount === 1 ? '' : 's'} transcribed` : 'Starts with the first chunk',
-          /* While listening this step is continuously active, so it stays the trace summary. */
-          state: rt.state === 'LISTENING' ? 'active' : rt.chunkCount > 0 ? 'done' : 'pending',
-        },
-        { id: 'filter', label: 'Filter key moments', detail: 'Runs when a draft is triggered', state: 'pending' },
-        { id: 'draft', label: 'Draft note', detail: autoDraftNote, state: 'pending' },
-      ]
-    : [];
+  /*
+   * While listening/armed we show only the live transcript (no premature
+   * "Filter key moments" / "Draft note" checklist — those only run when a
+   * draft is triggered).
+   */
+  const showListeningTrace = false;
+  const listeningSteps: ThinkingStep[] = [];
 
   /*
    * Rare UI TaskList pipeline while GENERATING. Nothing is pre-ticked: the
    * snapshot does not report per-stage completion, so we never fake progress.
    */
   const pipelineTasks: Task[] = [
-    { id: 'transcribe', label: 'Transcribe buffered audio' },
-    { id: 'moments', label: 'Filter key moments' },
-    { id: 'frames', label: 'Read captured frames' },
-    { id: 'draft', label: 'Draft the note' },
-    { id: 'quiz', label: 'Update the review quiz' },
+    { id: 'transcribe', label: 'Transcribe audio' },
+    { id: 'moments', label: 'Pick key moments' },
+    { id: 'frames', label: 'Save snapshots' },
+    { id: 'draft', label: 'Write your notes' },
+    { id: 'quiz', label: 'Build practice quiz' },
   ];
 
   return (
@@ -420,7 +400,7 @@ export function CaptureCard({
                     ·
                   </span>
                   <span className="tabular-nums">
-                    {metricsAvailable && rt ? `${rt.chunkCount} ch` : '—'}
+                    {metricsAvailable && rt ? `${rt.chunkCount}` : '—'}
                   </span>
                 </>
               }
@@ -464,7 +444,7 @@ export function CaptureCard({
           aria-label="Live capture metrics"
         >
           <Item variant="outline" size="xs" role="listitem" className={METRIC_TILE_CLASS}>
-            <ItemTitle className={METRIC_LABEL_CLASS}>Chunks</ItemTitle>
+            <ItemTitle className={METRIC_LABEL_CLASS}>Clips</ItemTitle>
             <ItemDescription className={METRIC_VALUE_CLASS} title={chunksLabel}>
               {/* Rare UI AnimatedCounter: digits roll when chunks arrive. */}
               {metricsAvailable && rt ? (
@@ -475,7 +455,7 @@ export function CaptureCard({
             </ItemDescription>
           </Item>
           <Item variant="outline" size="xs" role="listitem" className={METRIC_TILE_CLASS}>
-            <ItemTitle className={METRIC_LABEL_CLASS}>Buffered</ItemTitle>
+            <ItemTitle className={METRIC_LABEL_CLASS}>Recorded</ItemTitle>
             <ItemDescription className={METRIC_VALUE_CLASS} title={bufferedTitle}>
               {/* beUI DigitSwap: buffered duration glyphs roll with tabular slots. */}
               {metricsAvailable && rt ? (
@@ -554,7 +534,7 @@ export function CaptureCard({
                 >
                   {rt?.state === 'LISTENING' ? (
                     <TextShimmer duration={2.2} className="not-italic">
-                      Waiting for first transcript chunk…
+                      Listening for speech…
                     </TextShimmer>
                   ) : (
                     'No transcript yet'
@@ -627,7 +607,7 @@ export function CaptureCard({
                 onClick={onCancelPendingFlush}
                 disabled={cancelBusy || generateIsBusy}
                 aria-busy={cancelBusy}
-                title="Cancel the pending auto-draft and keep the buffered audio"
+                title="Cancel auto-draft and keep your recording"
               >
                 <IconSwap
                   className="text-[13px]"
@@ -646,7 +626,7 @@ export function CaptureCard({
                 onClick={onGenerateNow}
                 disabled={generateIsBusy || cancelBusy}
                 aria-busy={generateIsBusy}
-                title="Draft the note from the buffered audio right now"
+                title="Draft the note right now"
               >
                 {generateIsBusy ? (
                   <Spinner className="size-3.5" aria-hidden="true" />
@@ -668,7 +648,7 @@ export function CaptureCard({
             <Sparkle weight="duotone" aria-hidden="true" />
             <AlertTitle className="text-[13px] font-semibold">Auto-draft is off</AlertTitle>
             <AlertDescription className="text-[12.5px] leading-snug">
-              Generate the note from buffered audio whenever you are ready.
+              Generate the note whenever you are ready.
             </AlertDescription>
             <Button
               type="button"
@@ -678,7 +658,7 @@ export function CaptureCard({
               onClick={onGenerateNow}
               disabled={generateIsBusy || cancelBusy}
               aria-busy={generateIsBusy}
-              title="Draft the note from the buffered audio now"
+              title="Draft the note now"
             >
               {generateIsBusy ? (
                 <Spinner className="size-3.5" aria-hidden="true" />
@@ -763,7 +743,7 @@ export function CaptureCard({
             onClick={onGenerateNow}
             disabled={generateIsBusy || cancelBusy || !attached}
             aria-busy={generateIsBusy}
-            title={attached ? 'Draft a note from the audio buffered so far' : notAttachedHint}
+            title={attached ? 'Draft a note from the audio recorded so far' : notAttachedHint}
           >
             {generateIsBusy ? (
               <Spinner className="size-3.5" aria-hidden="true" />

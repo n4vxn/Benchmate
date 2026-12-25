@@ -18,7 +18,6 @@ import {
   Copy,
   Eye,
   Funnel,
-  NotePencil,
   PencilSimple,
   Sparkle,
   Translate,
@@ -101,7 +100,7 @@ const DEFAULT_NOTE_LANGUAGE = 'en-IN';
 const LANGUAGE_CODES: ReadonlySet<string> = new Set(LANGUAGE_OPTIONS.map((option) => option.code));
 
 const REGEN_STEPS = [
-  'Transcribe buffered audio',
+  'Transcribe audio',
   'Filter key moments',
   'Read captured frames',
   'Draft the new note',
@@ -566,7 +565,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
       ? 'Save this preview first by regenerating the note, then edit it'
       : 'Generate a note before editing it';
 
-  // Compact pipeline chips from data actually present in this bundle.
+  // Compact, user-friendly summary chips (no internal model/pipeline jargon).
   const pipelineChips = useMemo<ToolChipItem[]>(() => {
     const items: ToolChipItem[] = [];
     if (bundle.transcript.length > 0) {
@@ -576,27 +575,20 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
         icon: <Waveform size={12} weight="duotone" />,
       });
     }
-    if (bundle.chunkCount > 0) {
+    if (bundle.keptCount > 0) {
       items.push({
         id: 'moments',
-        label: `Moments · ${bundle.keptCount} kept`,
+        label: `Highlights · ${bundle.keptCount}`,
         icon: <Funnel size={12} weight="duotone" />,
       });
     }
     if (bundle.slides.length > 0) {
       items.push({
         id: 'frames',
-        label: `Frames · ${bundle.slides.length} read`,
+        label: `Snapshots · ${bundle.slides.length}`,
         icon: <Eye size={12} weight="duotone" />,
       });
     }
-    const providerLabel = note?.provider || bundle.savedNote?.provider || 'Local draft';
-    items.push({
-      id: 'draft',
-      label: providerLabel,
-      icon: <NotePencil size={12} weight="duotone" />,
-      state: 'active',
-    });
     if (bundle.quiz.length > 0) {
       items.push({
         id: 'quiz',
@@ -606,13 +598,10 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
     }
     return items;
   }, [
-    bundle.chunkCount,
     bundle.keptCount,
     bundle.quiz.length,
-    bundle.savedNote?.provider,
     bundle.slides.length,
     bundle.transcript.length,
-    note?.provider,
   ]);
 
   const regenTasks = useMemo(
@@ -920,8 +909,8 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
           </div>
         ) : null}
 
-        {hasNoteContent ? (
-          <ToolChips summary="Pipeline" items={pipelineChips} className="pt-0.5" />
+        {hasNoteContent && pipelineChips.length > 0 ? (
+          <ToolChips summary="Overview" items={pipelineChips} className="pt-0.5" />
         ) : null}
 
         {regenerating ? (
@@ -960,8 +949,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
               Preview
             </AlertTitle>
             <AlertDescription className="text-[12px] leading-[1.5] text-[var(--text-primary)]">
-              Preview generated from buffered audio with local mock adapters — not saved to the
-              library yet. Regenerate to save a version you can edit.
+              Draft preview — press Regenerate to save a version you can edit.
             </AlertDescription>
           </Alert>
         ) : null}

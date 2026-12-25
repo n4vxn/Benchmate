@@ -1,5 +1,7 @@
 /**
- * Local demo library for the workspace.
+ * Test fixture library for workspace tests only. Not imported by production
+ * UI or the background service worker; users only ever see real captured
+ * sessions.
  *
  * `seedDemoLibrary()` never overwrites an existing library. On an empty
  * database it creates six realistic sessions (two 2-video playlists and two

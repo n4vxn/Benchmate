@@ -4,7 +4,6 @@ import {
   Eye,
   EyeSlash,
   Key,
-  Play,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
@@ -25,7 +24,6 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldSeparator,
 } from '@/components/ui/field';
 import {
   InputGroup,
@@ -48,7 +46,6 @@ import { IconSwap } from './IconSwap';
 interface OnboardingCardProps {
   settings: AppSettings;
   saving: boolean;
-  demoBusy: boolean;
   /**
    * True for the brief beat after the key is saved while the parent holds the
    * card on screen: the primary button shows its success check before the
@@ -56,7 +53,6 @@ interface OnboardingCardProps {
    */
   justSaved?: boolean;
   onSave: (patch: Partial<AppSettings>) => Promise<AppSettings | null>;
-  onTryDemo: () => void;
 }
 
 /**
@@ -66,10 +62,8 @@ interface OnboardingCardProps {
 export function OnboardingCard({
   settings,
   saving,
-  demoBusy,
   justSaved = false,
   onSave,
-  onTryDemo,
 }: OnboardingCardProps) {
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -91,7 +85,7 @@ export function OnboardingCard({
   );
 
   const saved = justSaved;
-  const busy = saving || submitting || demoBusy || saved;
+  const busy = saving || submitting || saved;
   const saveBusy = saving || submitting || saved;
   const trimmedKey = apiKey.trim();
   const saveDisabled = busy || trimmedKey === '';
@@ -312,28 +306,6 @@ export function OnboardingCard({
               <ActionSwapBlurText value={saveState}>{saveLabel}</ActionSwapBlurText>
             </Button>
           </Magnetic>
-
-          <FieldSeparator className="my-0.5 [&>span]:bg-card [&>span]:text-[11px] [&>span]:tracking-wide [&>span]:uppercase">
-            or
-          </FieldSeparator>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="h-10 w-full"
-            onClick={onTryDemo}
-            disabled={busy}
-            aria-busy={demoBusy}
-            title="Seed a sample library and open a demo session in the workspace"
-          >
-            <ActionSwapBlurIcon value={demoBusy ? 'busy' : 'idle'} className="size-4">
-              {demoBusy ? <Spinner className="size-4" /> : <Play className="size-4" weight="fill" />}
-            </ActionSwapBlurIcon>
-            <ActionSwapBlurText value={demoBusy ? 'busy' : 'idle'}>
-              {demoBusy ? 'Preparing sample library…' : 'Try Demo Session'}
-            </ActionSwapBlurText>
-          </Button>
 
           <p className="text-center text-[11.5px] leading-relaxed text-muted-foreground">
             Your key stays on this device. You can change these later in Workspace → Settings.

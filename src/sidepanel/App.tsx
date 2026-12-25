@@ -150,10 +150,8 @@ export function App() {
               <OnboardingCard
                 settings={panel.settings}
                 saving={false}
-                demoBusy={panel.demoBusy}
                 justSaved={holdSaved && !showOnboarding}
                 onSave={panel.updateSettings}
-                onTryDemo={panel.onTryDemo}
               />
             </motion.div>
           ) : showLive ? (
@@ -205,7 +203,7 @@ export function App() {
         <p className="text-center text-[11px] leading-snug text-muted-foreground">
           {panel.settings?.apiKey.trim()
             ? 'Sarvam AI · key and notes stay on this device'
-            : 'Local mock AI · data stays on this device'}
+            : 'Sarvam AI ready · data stays on this device'}
         </p>
       </footer>
     </div>

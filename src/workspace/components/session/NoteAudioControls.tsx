@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Headphones, MicrophoneStage, Play, Pause, Stop, X } from '@phosphor-icons/react';
+import { Headphones, MicrophoneStage, Stop, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import type { PodcastTurn } from '../../../adapters/sarvam';
-import {
-  generatePodcastRecap,
-  generateSpeechTrack,
-  speakWithBrowser,
-  stopBrowserSpeech,
-} from '../../lib/audio';
+import { generatePodcastRecap, generateSpeechTrack } from '../../lib/audio';
 
 export interface NoteAudioControlsProps {
   title: string;
@@ -22,8 +17,8 @@ export interface NoteAudioControlsProps {
 
 /**
  * Wires the Notes tab "Listen" (Audio Note) and "Podcast" (2-voice study
- * dialogue) buttons to Sarvam Bulbul v3 + Sarvam-105B, with a graceful browser
- * SpeechSynthesis fallback when no Sarvam API key is configured.
+ * dialogue) buttons to Sarvam Bulbul v3 + Sarvam-105B. Failures surface as
+ * explicit alerts instead of a synthesized placeholder voice.
  */
 export function NoteAudioControls({ title, markdown, languageCode, disabled }: NoteAudioControlsProps) {
   const [loadingMode, setLoadingMode] = useState<'listen' | 'podcast' | null>(null);
@@ -41,7 +36,6 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
 
   const cleanup = useCallback(() => {
     cancelledRef.current = true;
-    stopBrowserSpeech();
     if (audioElRef.current) {
       audioElRef.current.pause();
       audioElRef.current = null;
@@ -63,22 +57,6 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
     setShowScript(false);
   }, [cleanup, languageCode, markdown]);
 
-  const playBrowserTurns = useCallback(
-    (turns: readonly PodcastTurn[], lang: string, idx = 0) => {
-      if (cancelledRef.current || idx >= turns.length) {
-        setPlaying(false);
-        return;
-      }
-      const turn = turns[idx]!;
-      speakWithBrowser(turn.text, lang, {
-        pitch: turn.speaker === 'learner' ? 1.1 : 0.95,
-        onEnd: () => playBrowserTurns(turns, lang, idx + 1),
-        onError: () => setPlaying(false),
-      });
-    },
-    [],
-  );
-
   const handleListen = useCallback(async () => {
     if (disabled || !markdown.trim()) return;
     if (activeMode === 'listen' && playing) {
@@ -99,19 +77,12 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
       disposeRef.current = track.dispose;
       setActiveMode('listen');
       setAudioUrl(track.url);
-      setProviderLabel(track.provider === 'bulbul:v3' ? 'Bulbul v3' : 'Browser preview');
-
-      if (track.url) {
-        setPlaying(true);
-      } else {
-        setPlaying(true);
-        speakWithBrowser(markdown.slice(0, 2200), track.languageCode, {
-          onEnd: () => setPlaying(false),
-          onError: () => setPlaying(false),
-        });
-      }
+      setProviderLabel('Bulbul v3');
+      setPlaying(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not generate audio note.');
+      toast.error(error instanceof Error ? error.message : 'Could not generate audio note.', {
+        duration: 6500,
+      });
       setActiveMode(null);
     } finally {
       setLoadingMode(null);
@@ -139,21 +110,17 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
       setPodcastTitle(result.title);
       setPodcastScript(result.script);
       setShowScript(true);
-      setProviderLabel(result.provider === 'sarvam-podcast' ? 'Sarvam-105B + Bulbul v3' : 'Browser preview');
-
-      if (result.url) {
-        setPlaying(true);
-      } else {
-        setPlaying(true);
-        playBrowserTurns(result.script, result.languageCode, 0);
-      }
+      setProviderLabel('Sarvam-105B + Bulbul v3');
+      setPlaying(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not generate podcast recap.');
+      toast.error(error instanceof Error ? error.message : 'Could not generate podcast recap.', {
+        duration: 6500,
+      });
       setActiveMode(null);
     } finally {
       setLoadingMode(null);
     }
-  }, [activeMode, cleanup, disabled, languageCode, markdown, playBrowserTurns, playing, title]);
+  }, [activeMode, cleanup, disabled, languageCode, markdown, playing, title]);
 
   const handleClosePlayer = useCallback(() => {
     cleanup();
@@ -220,32 +187,6 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {!audioUrl ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      if (playing) {
-                        cleanup();
-                      } else {
-                        cancelledRef.current = false;
-                        setPlaying(true);
-                        if (activeMode === 'podcast' && podcastScript.length > 0) {
-                          playBrowserTurns(podcastScript, languageCode, 0);
-                        } else {
-                          speakWithBrowser(markdown.slice(0, 2200), languageCode, {
-                            onEnd: () => setPlaying(false),
-                            onError: () => setPlaying(false),
-                          });
-                        }
-                      }
-                    }}
-                    aria-label={playing ? 'Pause playback' : 'Play playback'}
-                  >
-                    {playing ? <Pause size={14} weight="fill" /> : <Play size={14} weight="fill" />}
-                  </Button>
-                ) : null}
                 {podcastScript.length > 0 ? (
                   <Button
                     type="button"

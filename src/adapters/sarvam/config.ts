@@ -34,8 +34,12 @@ export interface SarvamConfig {
   pollIntervalMs?: number;
   /** Doc AI polling timeout in milliseconds. Defaults to 60000. */
   pollTimeoutMs?: number;
-  /** Injectable sleep used between Doc AI polls (defaults to setTimeout). */
+  /** Injectable sleep used between retries and Doc AI polls (defaults to setTimeout). */
   sleepFn?: (ms: number) => Promise<void>;
+  /** Retries for retryable failures (network errors, 408/409/425/429/5xx). Defaults to 2. */
+  maxRetries?: number;
+  /** Base delay for exponential retry backoff in milliseconds. Defaults to 400. */
+  retryBaseDelayMs?: number;
 }
 
 export interface ResolvedSarvamConfig {
@@ -45,6 +49,8 @@ export interface ResolvedSarvamConfig {
   pollIntervalMs: number;
   pollTimeoutMs: number;
   sleepFn: (ms: number) => Promise<void>;
+  maxRetries: number;
+  retryBaseDelayMs: number;
 }
 
 /** HTTP statuses that are worth retrying later. Status 0 (network failure) is also retryable. */
@@ -116,6 +122,8 @@ export function resolveSarvamConfig(config: SarvamConfig): ResolvedSarvamConfig 
     pollIntervalMs: Math.max(1, optionalNonNegativeInt(config.pollIntervalMs, 1000)),
     pollTimeoutMs: optionalPositiveInt(config.pollTimeoutMs, 60_000),
     sleepFn,
+    maxRetries: optionalNonNegativeInt(config.maxRetries, 2),
+    retryBaseDelayMs: optionalNonNegativeInt(config.retryBaseDelayMs, 400),
   };
 }
 
@@ -154,6 +162,35 @@ function resolveUrl(config: ResolvedSarvamConfig, path: string): string {
 }
 
 /** Performs a request against Sarvam and returns the raw response text, throwing `SarvamApiError` on failure. */
+function retryDelayMs(config: ResolvedSarvamConfig, attempt: number): number {
+  const base = Math.max(0, config.retryBaseDelayMs);
+  return Math.round(base * 2 ** attempt);
+}
+
+function readRetryAfterMs(response: Response): number | null {
+  try {
+    const raw = response?.headers?.get?.('retry-after');
+    if (!raw) return null;
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(10_000, Math.round(seconds * 1000));
+  } catch {
+    // Ignore header parsing issues.
+  }
+  return null;
+}
+
+async function waitBeforeRetry(config: ResolvedSarvamConfig, attempt: number, extraMs: number | null): Promise<void> {
+  const base = retryDelayMs(config, attempt);
+  const delay = extraMs !== null ? Math.max(base, extraMs) : base;
+  if (delay <= 0) return;
+  try {
+    await config.sleepFn(delay);
+  } catch {
+    // A failing test sleep function must not mask the original API error.
+  }
+}
+
+/** Performs a request against Sarvam, retrying transient failures with exponential backoff. */
 export async function sarvamFetchText(
   config: ResolvedSarvamConfig,
   path: string,
@@ -161,48 +198,70 @@ export async function sarvamFetchText(
   label: string,
 ): Promise<SarvamTextResponse> {
   const url = resolveUrl(config, path);
-  let response: Response;
-  try {
-    response = await config.fetchImpl(url, {
-      method: init.method ?? 'GET',
-      headers: init.headers,
-      body: init.body ?? undefined,
-    });
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new SarvamApiError(`${label}: network request failed (${detail})`, { status: 0, retryable: true });
-  }
+  const maxRetries = Math.max(0, config.maxRetries);
 
-  const status = typeof response?.status === 'number' && Number.isFinite(response.status) ? response.status : 0;
-  const ok = typeof response?.ok === 'boolean' ? response.ok : status >= 200 && status < 300;
-
-  let text = '';
-  try {
-    if (response && typeof response.text === 'function') {
-      text = await response.text();
-    } else if (response && typeof response.json === 'function') {
-      text = JSON.stringify(await response.json());
+  for (let attempt = 0; ; attempt += 1) {
+    const canRetry = attempt < maxRetries;
+    let response: Response;
+    try {
+      response = await config.fetchImpl(url, {
+        method: init.method ?? 'GET',
+        headers: init.headers,
+        body: init.body ?? undefined,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      if (canRetry) {
+        await waitBeforeRetry(config, attempt, null);
+        continue;
+      }
+      throw new SarvamApiError(`${label}: network request failed (${detail})`, { status: 0, retryable: true });
     }
-  } catch (error) {
+
+    const status = typeof response?.status === 'number' && Number.isFinite(response.status) ? response.status : 0;
+    const ok = typeof response?.ok === 'boolean' ? response.ok : status >= 200 && status < 300;
+
+    let text = '';
+    try {
+      if (response && typeof response.text === 'function') {
+        text = await response.text();
+      } else if (response && typeof response.json === 'function') {
+        text = JSON.stringify(await response.json());
+      }
+    } catch (error) {
+      if (!ok) {
+        if (canRetry && isRetryableSarvamStatus(status)) {
+          await waitBeforeRetry(config, attempt, readRetryAfterMs(response));
+          continue;
+        }
+        throw new SarvamApiError(`${label} failed with HTTP ${status}`, {
+          status,
+          retryable: isRetryableSarvamStatus(status),
+        });
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      if (canRetry) {
+        await waitBeforeRetry(config, attempt, null);
+        continue;
+      }
+      throw new SarvamApiError(`${label}: could not read response body (${detail})`, { status: 0, retryable: true });
+    }
+
     if (!ok) {
+      const retryable = isRetryableSarvamStatus(status);
+      if (canRetry && retryable) {
+        await waitBeforeRetry(config, attempt, readRetryAfterMs(response));
+        continue;
+      }
       throw new SarvamApiError(`${label} failed with HTTP ${status}`, {
         status,
-        retryable: isRetryableSarvamStatus(status),
+        body: truncateForError(text),
+        retryable,
       });
     }
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new SarvamApiError(`${label}: could not read response body (${detail})`, { status: 0, retryable: true });
-  }
 
-  if (!ok) {
-    throw new SarvamApiError(`${label} failed with HTTP ${status}`, {
-      status,
-      body: truncateForError(text),
-      retryable: isRetryableSarvamStatus(status),
-    });
+    return { text, status };
   }
-
-  return { text, status };
 }
 
 /** JSON request helper: throws `SarvamApiError` on non-2xx, network failure or invalid JSON. */

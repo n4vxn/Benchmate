@@ -57,9 +57,9 @@ export class SarvamChatResponder {
         headers: bearerJsonHeaders(this.config.apiKey),
         body: JSON.stringify({
           model: SARVAM_NOTE_MODEL,
-          reasoning_effort: null,
+          reasoning_effort: 'low',
           temperature: 0.3,
-          max_tokens: 768,
+          max_tokens: 2048,
           messages: [
             { role: 'system', content: RAG_SYSTEM_PROMPT },
             {

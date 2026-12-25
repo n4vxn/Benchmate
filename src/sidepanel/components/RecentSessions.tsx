@@ -89,8 +89,8 @@ function RecentRow({ entry, index }: { entry: RecentEntry; index: number }) {
   const noteLabel = hasDraft ? `v${session.latestNoteVersion} draft` : 'No note yet';
   const amountLabel =
     session.totalBufferedSeconds > 0
-      ? `${formatTimestamp(session.totalBufferedSeconds)} buffered`
-      : `${session.chunkCount} chunk${session.chunkCount === 1 ? '' : 's'}`;
+      ? `${formatTimestamp(session.totalBufferedSeconds)} recorded`
+      : `${session.chunkCount} clip${session.chunkCount === 1 ? '' : 's'}`;
 
   return (
     <Item asChild size="sm" className="rounded-xl">
@@ -202,7 +202,7 @@ export function RecentSessions({ library, loading, error, onRetry }: RecentSessi
             </EmptyMedia>
             <EmptyTitle className="text-[15px] font-semibold tracking-[-0.01em]">No sessions yet</EmptyTitle>
             <EmptyDescription className="text-[12.5px] leading-relaxed text-muted-foreground">
-              Press play on a video and start listening, or open the workspace to load the sample library.
+              Press play on a video and start listening. Your sessions will appear here.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

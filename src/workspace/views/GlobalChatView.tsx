@@ -54,9 +54,6 @@ export interface GlobalChatViewProps {
   onOpenSession: (sessionId: string, tab?: SessionTab) => void;
 }
 
-const FALLBACK_ANSWER =
-  "I couldn't find anything about that in the local transcript and notes yet. Try rephrasing the question.";
-
 function collectSessions(library: LibraryData | null): SessionLibraryItem[] {
   if (!library) return [];
   const grouped = library.playlists.flatMap((group) => group.sessions);
@@ -185,7 +182,10 @@ export function GlobalChatView({ library, onOpenSession }: GlobalChatViewProps) 
     try {
       const userRecord = await addChatMessage({ scope: 'global', role: 'user', content: question });
       const result = await answerLibraryQuestionSmart(question);
-      const answerText = (result.text ?? '').trim() || FALLBACK_ANSWER;
+      const answerText = (result.text ?? '').trim();
+      if (!answerText) {
+        throw new Error('The answer came back empty. Please try asking again in a moment.');
+      }
       const citations = toCitationRecords(result.citations);
       const answerRecord = await addChatMessage({
         scope: 'global',
@@ -207,7 +207,7 @@ export function GlobalChatView({ library, onOpenSession }: GlobalChatViewProps) 
       setMessages((previous) =>
         previous.filter((message) => message.id !== answerId && message.id !== userId),
       );
-      toast.error(`Could not save chat: ${errorMessage(sendError)}`);
+      toast.error(`Could not answer that: ${errorMessage(sendError)}`, { duration: 6500 });
       // Reconcile with storage in case only part of the exchange was persisted.
       try {
         const records = await getChatMessages('global');
