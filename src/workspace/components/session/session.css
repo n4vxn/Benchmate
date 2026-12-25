@@ -1,0 +1,102 @@
+/*
+ * Session study-pane chat layout. All messaging UI (scroller, bubbles,
+ * avatars, composer, empty state) is shadcn/ui + Tailwind in ChatConversation;
+ * this file only pins the conversation and composer inside the study pane.
+ */
+
+.chat-tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  --chat-composer-bg: var(--surface-panel);
+}
+
+.chat-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- AI-native chat polish (Rare UI AiStatus/GlowOrb, Beautiful primitives) --- */
+
+/* Warm-token overrides for the Rare UI AiStatus pill inside session chat. */
+.session-ai-status[data-slot='ai-status'] {
+  color: var(--text-primary);
+  font-family: inherit;
+  letter-spacing: -0.005em;
+}
+.session-ai-status [data-slot='ai-status-label'] {
+  color: var(--text-primary);
+}
+.session-ai-status [data-slot='ai-status-label'] .bg-clip-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--text-secondary) 40%,
+    var(--text-primary) 50%,
+    var(--text-secondary) 60%
+  ) !important;
+}
+.session-ai-status [data-slot='ai-status-timer'],
+.session-ai-status [data-slot='ai-status-detail'] {
+  color: var(--text-tertiary);
+}
+.session-ai-status [data-slot='ai-status-icon'] {
+  color: var(--accent);
+}
+
+/* The heading row of an assistant message using AiStatus should stay compact. */
+.session-chat [data-slot='message-header'] {
+  align-items: center;
+}
+
+/* Pending/streaming thinking orb: soft warm halo behind the Rare GlowOrb. */
+.session-thinking-orb,
+.session-hero-orb {
+  border-radius: 999px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.session-thinking-orb {
+  padding: 2px;
+  background: radial-gradient(circle at 50% 45%, var(--accent-soft), transparent 72%);
+}
+.session-hero-orb {
+  filter: drop-shadow(0 10px 22px rgb(217 95 51 / 0.18));
+}
+
+/* Rare StreamingResponse inside our warm assistant bubble. */
+.session-stream[data-slot='streaming-response'] {
+  gap: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+.session-stream[data-slot='streaming-response'] > div {
+  gap: 0.7rem;
+}
+.session-stream[data-slot='streaming-response'] p {
+  margin: 0;
+}
+.session-stream[data-slot='streaming-response'] code {
+  font-size: 12px;
+}
+
+/* Beautiful ThinkingTrace nested in the pending bubble reads as a quiet inset. */
+.session-chat [data-slot='bubble-content'] .session-reveal {
+  animation-duration: 260ms;
+}
+
+/* Context cards row should never widen the bubble past the message column. */
+.session-chat [data-slot='message-footer'] {
+  max-width: min(100%, 520px);
+}
+
+/* Hero PromptBar sits on the tinted study panel — keep its card white. */
+.session-chat .session-hero-orb + h2 {
+  margin-top: 2px;
+}
