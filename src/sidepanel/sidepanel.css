@@ -1,0 +1,121 @@
+/*
+ * Side panel shell only.
+ * Every colour, type step, spacing and component style comes from the shadcn/ui
+ * primitives and Tailwind utilities in the React components; theme values come
+ * from tokens.css. This file adds the side-panel-scoped bindings for the
+ * transitions.dev recipes (src/styles/transitions.css) and the Sonner toast
+ * entrance/exit. Keep it small.
+ */
+
+html,
+body {
+  min-width: 300px;
+  background: var(--bg-app);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* --------------------------------------------------------------------------
+ * transitions.dev recipe tokens scoped to the panel, mapped onto warm-white
+ * Sarvam tokens. (The bare :root defaults in transitions.css stay untouched.)
+ * -------------------------------------------------------------------------- */
+.sp-panel {
+  --panel-open-dur: 380ms;
+  --panel-close-dur: 240ms;
+  --panel-translate-y: 26px;
+  --panel-blur: 2px;
+
+  --shimmer-base: var(--text-secondary);
+  --shimmer-highlight: var(--text-primary);
+
+  --think-base: var(--text-secondary);
+  --think-highlight: var(--text-primary);
+
+  --matrix-base: var(--border-default);
+  --matrix-active: var(--text-primary);
+
+  --text-swap-translate-y: 3px;
+  --digit-dir-y: 1;
+
+  --toast-distance: 14px;
+  --toast-scale: 0.97;
+  --toast-blur: 2px;
+}
+
+/* --------------------------------------------------------------------------
+ * icon-swap: a third "busy / spinner" slot on top of the recipe's a/b pair.
+ * -------------------------------------------------------------------------- */
+.sp-icon-swap .t-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+}
+.sp-icon-swap[data-state="c"] .t-icon[data-icon="c"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+
+/* --------------------------------------------------------------------------
+ * error-state-shake: destructive border on the key input while invalid.
+ * (The keyframes, .is-error and .is-shaking rules come from transitions.css.)
+ * -------------------------------------------------------------------------- */
+.sp-key-input.is-error {
+  border-color: var(--danger) !important;
+}
+.sp-key-input.is-error:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+ * toast: transitions.dev enter/exit on the Sonner toast content. The shell
+ * keeps Sonner's own stacking transform; only the inner content moves.
+ * -------------------------------------------------------------------------- */
+.sp-toaster [data-sonner-toast] > [data-content],
+.sp-toaster [data-sonner-toast] > [data-icon] {
+  will-change: transform, opacity, filter;
+}
+.sp-toaster [data-sonner-toast][data-mounted="true"] > [data-content],
+.sp-toaster [data-sonner-toast][data-mounted="true"] > [data-icon] {
+  animation: sp-toast-in var(--toast-open) var(--toast-ease) both;
+}
+.sp-toaster [data-sonner-toast][data-removed="true"] > [data-content],
+.sp-toaster [data-sonner-toast][data-removed="true"] > [data-icon] {
+  animation: sp-toast-out var(--toast-close) var(--toast-ease) both;
+}
+@keyframes sp-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+    filter: blur(var(--toast-blur));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes sp-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--toast-distance) * 0.6)) scale(var(--toast-scale));
+    filter: blur(var(--toast-blur));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-toaster [data-sonner-toast] > [data-content],
+  .sp-toaster [data-sonner-toast] > [data-icon] {
+    animation: none !important;
+  }
+}
