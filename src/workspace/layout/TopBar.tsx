@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   BracketsCurly,
   CaretDown,
   CircleNotch,
@@ -39,7 +40,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { DynamicIsland, DynamicIslandView } from '@/components/beui/dynamic-island';
 import { TextReveal } from '@/components/beui/text-reveal';
-import { NotificationBell } from '@/components/rare/notification-bell';
 import {
   Dialog,
   DialogContent,
@@ -443,8 +443,8 @@ export function TopBar({
 
                     <div className="grid grid-cols-3 gap-1.5">
                       {[
-                        { label: 'Buffered', value: formatTimestamp(runtime.bufferedSeconds) },
-                        { label: 'Chunks', value: String(runtime.chunkCount) },
+                        { label: 'Recorded', value: formatTimestamp(runtime.bufferedSeconds) },
+                        { label: 'Clips', value: String(runtime.chunkCount) },
                         { label: 'Notes', value: String(runtime.noteCount) },
                       ].map((stat) => (
                         <div
@@ -491,21 +491,23 @@ export function TopBar({
           </>
         ) : null}
 
-        {/* Recently updated sessions (Rare UI NotificationBell + recipe dropdown). */}
+        {/* Recently updated sessions — crisp Bell icon + clean orange badge. */}
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <span className="inline-flex rounded-full">
-                  <NotificationBell
-                    count={recentCount}
-                    max={9}
-                    size={36}
-                    color="orange"
-                    aria-label="Recently updated sessions"
-                    className="border border-[var(--border-subtle)] bg-card text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-                  />
-                </span>
+                <button
+                  type="button"
+                  aria-label="Recently updated sessions"
+                  className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-card text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <Bell size={16} weight="regular" aria-hidden="true" />
+                  {recentCount > 0 ? (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] leading-none font-semibold text-white ring-2 ring-background tabular-nums">
+                      {recentCount > 9 ? '9+' : recentCount}
+                    </span>
+                  ) : null}
+                </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent side="bottom">

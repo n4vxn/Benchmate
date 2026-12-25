@@ -4,4 +4,7 @@ dist/
 .DS_Store
 *.log
 .wrangler/
-website/
+website/dist/
+website/DO_NOT_PUSH.md
+website/AGENTS.md
+*.har

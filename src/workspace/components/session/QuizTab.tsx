@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { DownloadSimple, Question, Sparkle } from '@phosphor-icons/react';
+import { ArrowsClockwise, DownloadSimple, Question } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { AnimatedCounter } from '@/components/rare/animated-counter';
 import { Magnetic } from '@/components/beui/magnetic';
@@ -166,7 +166,7 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
         tsv,
         'text/tab-separated-values;charset=utf-8',
       );
-      toast.success(`Exported ${cards.length} ${cards.length === 1 ? 'card' : 'cards'} for Anki.`);
+      toast.success(`Generated ${cards.length} Anki ${cards.length === 1 ? 'card' : 'cards'}.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not export the deck.');
     }
@@ -187,7 +187,7 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
           <Loader variant="dots" size={16} label="Generating questions" className="text-[var(--text-secondary)]" />
         ) : (
           <ActionSwapBlurIcon value="idle" className="size-3.5">
-            <Sparkle size={14} weight="duotone" className="size-3.5" aria-hidden="true" />
+            <ArrowsClockwise size={14} weight="bold" className="size-3.5" aria-hidden="true" />
           </ActionSwapBlurIcon>
         )}
         <ActionSwapBlurText value={generating ? 'generating' : 'idle'}>
@@ -207,12 +207,12 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
       className="h-8 gap-1.5 rounded-full px-3.5 text-[12px]"
       title={
         cards.length === 0
-          ? 'Generate some quiz cards before exporting to Anki'
-          : 'Download a TSV deck (Front, Back, Tags) for Anki'
+          ? 'Generate some quiz cards first'
+          : 'Generate Anki cards from this lecture'
       }
     >
       <DownloadSimple size={14} className="size-3.5" aria-hidden="true" />
-      <span>Export to Anki (.tsv)</span>
+      <span>Anki cards</span>
     </Button>
   );
 
@@ -250,10 +250,9 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
               No review questions yet
             </EmptyTitle>
             <EmptyDescription className="max-w-[46ch] text-[13px] leading-[1.6] text-[var(--text-secondary)] [&_strong]:font-semibold [&_strong]:text-[var(--text-primary)]">
-              A draft note includes review questions generated from the session&apos;s key moments.
-              Play a little audio, then pause for 2.5 seconds or press{' '}
-              <strong>Generate Note Now</strong> in the side panel, or generate a few extra cards
-              from the current note.
+              Notes include review questions generated from the session&apos;s key moments. Pause
+              the lecture or press <strong>Generate Note Now</strong> in the side panel, or generate
+              extra cards from your current notes.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent className="w-auto flex-row flex-wrap justify-center gap-2">
@@ -268,7 +267,7 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
               {generating ? (
                 <Loader variant="dots" size={16} label="Generating questions" className="text-current" />
               ) : (
-                <Sparkle size={14} weight="duotone" className="size-3.5" aria-hidden="true" />
+                <ArrowsClockwise size={14} weight="bold" className="size-3.5" aria-hidden="true" />
               )}
               <span>{generating ? 'Generating…' : 'Generate 5 More'}</span>
             </Button>

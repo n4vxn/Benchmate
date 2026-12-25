@@ -1,5 +1,5 @@
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, CircleAlert } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import type { EngineSnapshot } from '../shared/types';
 import type { EngineState } from '../shared/types';
 import { DashboardOverlay } from './components/DashboardOverlay';
@@ -410,12 +410,9 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
       )}
 
       <footer className="tb-footer">
-        <span className="tb-footer-brand">
-          <AudioLines size={14} aria-hidden="true" /> Benchmate · live browser sandbox
-        </span>
+        <span className="tb-footer-brand">Benchmate</span>
         <span className="tb-footer-text">
-          Simulated YouTube interface with local educational clips in <code>public/sandbox/videos.json</code>.
-          Not affiliated with YouTube.
+          Interactive study preview. Not affiliated with YouTube.
         </span>
       </footer>
 

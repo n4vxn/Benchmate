@@ -977,7 +977,7 @@ body {
   border-radius: 5px;
   background: var(--surface-subtle);
   color: var(--text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11.5px;
 }
 

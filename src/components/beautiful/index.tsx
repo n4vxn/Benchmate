@@ -666,7 +666,7 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
         </Button>
       </div>
       <pre className="overflow-x-auto px-0 py-2 text-[12px] leading-[1.6]">
-        <code className="block font-mono">
+        <code className="block">
           {lines.map((line, index) => (
             <span key={index} className="flex">
               <span className="w-9 shrink-0 select-none pr-2 text-right text-[11px] text-[var(--text-tertiary)] tabular-nums">{index + 1}</span>

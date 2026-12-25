@@ -1,0 +1,100 @@
+@import "../../src/index.css";
+@import "../../src/styles/transitions.css";
+@source "../src";
+@source "../index.html";
+
+html {
+  scroll-behavior: smooth;
+  background: #faf9f6;
+}
+
+body {
+  background: #faf9f6;
+  color: #1c1b18;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+code, pre, kbd, samp {
+  font-family: var(--font-sans);
+}
+
+/* transitions.dev: accordion */
+.bm-faq-item .t-acc-panel,
+.bm-summary-acc .t-acc-panel {
+  --acc-expand: 280ms;
+  --acc-collapse: 240ms;
+  --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* transitions.dev: sliding tabs pill (warm Benchmate palette) */
+.bm-surface-tabs.t-tabs {
+  --tabs-bar-bg: #eeece6;
+  --tabs-pill-bg: #ffffff;
+  --tabs-text-muted: #57534e;
+  --tabs-text-active: #1c1b18;
+  --tabs-dur: 260ms;
+  height: 40px;
+  padding: 4px;
+  border: 1px solid #e6e3dc;
+}
+.bm-surface-tabs .t-tab {
+  height: 30px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.bm-surface-tabs .t-tabs-pill {
+  top: 4px;
+  height: 30px;
+  box-shadow: 0 1px 2px rgba(28, 27, 24, 0.08);
+}
+
+/* transitions.dev: panel-reveal */
+.bm-slide-reveal {
+  --panel-translate-y: 10px;
+  --panel-blur: 1.5px;
+  --panel-open-dur: 280ms;
+  --panel-close-dur: 220ms;
+}
+
+/* transitions.dev: learn-more-hover */
+.bm-learn {
+  --learn-shift: 3px;
+  --learn-spread: 0deg;
+  --learn-in: 180ms;
+  --learn-out: 180ms;
+}
+
+/* transitions.dev: shimmer-text (warm neutral → ink) */
+.bm-shimmer {
+  --shimmer-base: #78716c;
+  --shimmer-highlight: #1c1b18;
+  --shimmer-dur: 2200ms;
+}
+
+/* transitions.dev: tooltip (Benchmate ink pill) */
+.bm-tt .t-tt {
+  --tt-bg: #1c1b18;
+  --tt-fg: #faf9f6;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 7px;
+  z-index: 30;
+}
+
+/* transitions.dev: notification-badge dot cleanly anchored */
+.bm-live-badge.t-badge {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* transitions.dev: toggle (warm compact pill) */
+.bm-toggle.t-toggle {
+  --toggle-travel: 14px;
+  --toggle-dur: 260ms;
+}

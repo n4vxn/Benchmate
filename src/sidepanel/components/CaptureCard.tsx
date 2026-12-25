@@ -1,64 +1,33 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowSquareOut,
   ArrowUpRight,
   Camera,
+  CaretDown,
   Clock,
-  ClosedCaptioning,
-  Info,
   Monitor,
-  Notebook,
-  Sparkle,
-  Stop,
-  Timer,
-  Waveform,
-  WarningCircle,
-  X,
   Play,
+  Stop,
+  WarningCircle,
 } from '@phosphor-icons/react';
-import { AgentAvatar, StreamingText, ThinkingTrace, type ThinkingStep } from '@/components/beautiful';
+import { StreamingText } from '@/components/beautiful';
 import { ActionSwapBlurText } from '@/components/beui/action-swap-blur';
 import { DigitSwap } from '@/components/beui/digit-swap';
-import { DynamicIsland, DynamicIslandView } from '@/components/beui/dynamic-island';
 import { Loader } from '@/components/beui/loader';
 import { Magnetic } from '@/components/beui/magnetic';
+import { TextReveal } from '@/components/beui/text-reveal';
 import { TextShimmer } from '@/components/beui/text-shimmer';
-import { AiStatus } from '@/components/rare/ai-status';
-import { AnimatedCounter } from '@/components/rare/animated-counter';
-import { GlowOrb, type GlowOrbState } from '@/components/rare/glow-orb';
 import { TaskList, type Task } from '@/components/rare/task-list';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup } from '@/components/ui/button-group';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item';
-import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
-import { cn } from '@/lib/utils';
-import { formatDurationWords, formatTimestamp } from '../../shared/format';
+import { formatTimestamp } from '../../shared/format';
 import { languageLabel } from '../../shared/settings';
-import type { EngineSnapshot, EngineState } from '../../shared/types';
+import type { EngineSnapshot } from '../../shared/types';
 import {
   getCardMode,
   getCardVideoInfo,
-  getDisplayState,
-  getHintText,
   isAttachedHere,
   isCapturableTabUrl,
   isYouTubeUrl,
@@ -67,146 +36,39 @@ import {
 } from '../lib';
 import type { PrimaryBusy } from '../useSidepanel';
 import { IconSwap } from './IconSwap';
-import { StatusBadge } from './StatusBadge';
 
 interface CaptureCardProps {
   tab: CurrentTab | null;
   snapshot: EngineSnapshot | null;
-  /** serverTime − Date.now() at the moment the snapshot arrived; corrects for clock skew. */
-  clockOffset: number;
   primaryBusy: PrimaryBusy;
   frameBusy: boolean;
-  generateBusy: boolean;
-  cancelBusy: boolean;
   onPrimary: () => void;
   onCaptureFrame: () => void;
-  onGenerateNow: () => void;
-  onCancelPendingFlush: () => void;
-  /** Audio-handling and note-language pills, rendered at the top of the card body. */
+  /** Compact language dropdowns (Audio & Notes). */
   controls?: ReactNode;
 }
 
-/** Re-renders every `intervalMs` while `active`, so countdowns / elapsed timers tick live. */
-function useCountdownTick(active: boolean, intervalMs = 250): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(timer);
-  }, [active, intervalMs]);
-  return now;
+interface TranscriptLine {
+  id: number;
+  time: string;
+  text: string;
 }
 
-const PANEL_EASE = [0.22, 1, 0.36, 1] as const;
+const EASE = [0.22, 1, 0.36, 1] as const;
 
-const METRIC_LABEL_CLASS = 'w-full truncate text-[11px] leading-snug font-medium text-muted-foreground';
-const METRIC_VALUE_CLASS =
-  'w-full truncate text-[13px] leading-snug font-semibold text-foreground tabular-nums max-[340px]:text-[12px] max-[310px]:text-[11.5px] max-[310px]:tracking-[-0.02em]';
-const METRIC_TILE_CLASS =
-  'min-w-0 flex-col items-start gap-0.5 rounded-xl border-[var(--border-subtle)] bg-[var(--surface-inset)] p-2 max-[310px]:px-1.5';
-
-/* Warm pastel orb palette (keeps the GlowOrb's white marble core on-brand). */
-const ORB_COLORS = ['#ffb56b', '#ffd98a', '#ff9fb2'];
-const ORB_RIM = '#e8834f';
-
-/** Rare UI AiStatus states mapped from the engine state (labels are our domain copy). */
-const AI_STATES: Record<string, { label: string; active: boolean }> = {
-  loading: { label: 'Checking engine', active: true },
-  idle: { label: 'Standby', active: false },
-  armed: { label: 'Armed — press play', active: false },
-  researching: { label: 'Listening along', active: true },
-  thinking: { label: 'Paused — holding buffer', active: true },
-  writing: { label: 'Drafting note', active: true },
-  done: { label: 'Note saved', active: false },
-};
-
-function aiStatusFor(state: EngineState): string {
-  switch (state) {
-    case 'LISTENING':
-      return 'researching';
-    case 'ARMED':
-      return 'armed';
-    case 'PAUSED_BUFFERING':
-    case 'AD_PAUSED':
-      return 'thinking';
-    case 'GENERATING':
-      return 'writing';
-    case 'SAVED':
-      return 'done';
-    case 'IDLE':
-    default:
-      return 'idle';
-  }
-}
-
-function orbStateFor(state: EngineState, loading: boolean): GlowOrbState {
-  if (loading) return 'idle';
-  switch (state) {
-    case 'LISTENING':
-      return 'listening';
-    case 'PAUSED_BUFFERING':
-    case 'AD_PAUSED':
-    case 'GENERATING':
-      return 'thinking';
-    default:
-      return 'idle';
-  }
-}
-
-function HintIcon({ state }: { state: EngineState }) {
-  const className = 'mt-0.5 size-3.5 shrink-0 text-muted-foreground';
-  switch (state) {
-    case 'GENERATING':
-      return <Sparkle weight="fill" className={cn(className, 'animate-pulse text-[var(--accent)]')} aria-hidden="true" />;
-    case 'LISTENING':
-      return <Waveform weight="bold" className={cn(className, 'animate-pulse text-[var(--success)]')} aria-hidden="true" />;
-    case 'ARMED':
-    case 'SAVED':
-      return <Waveform weight="duotone" className={className} aria-hidden="true" />;
-    case 'PAUSED_BUFFERING':
-    case 'AD_PAUSED':
-      return <Clock weight="duotone" className={className} aria-hidden="true" />;
-    case 'IDLE':
-    default:
-      return <Info weight="duotone" className={className} aria-hidden="true" />;
-  }
-}
-
-/** transitions.dev text-states-swap: hint copy slides/blurs out and in when the engine state changes. */
-function HintLine({ text }: { text: string }) {
-  const reduce = useReducedMotion() ?? false;
-  const swap = { duration: reduce ? 0.01 : 0.15, ease: PANEL_EASE };
-  return (
-    <span className="relative block min-w-0">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={text}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4, filter: 'blur(2px)' }}
-          animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
-          transition={swap}
-          className="block break-words"
-        >
-          {text}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
+const SAVE_TASKS: Task[] = [
+  { id: 'transcribe', label: 'Finishing transcript' },
+  { id: 'notes', label: 'Writing notes' },
+  { id: 'quiz', label: 'Creating Anki cards & quiz' },
+];
 
 export function CaptureCard({
   tab,
   snapshot,
-  clockOffset,
   primaryBusy,
   frameBusy,
-  generateBusy,
-  cancelBusy,
   onPrimary,
   onCaptureFrame,
-  onGenerateNow,
-  onCancelPendingFlush,
   controls,
 }: CaptureCardProps) {
   const reduce = useReducedMotion() ?? false;
@@ -216,493 +78,286 @@ export function CaptureCard({
   const youTubeTab = capturable && isYouTubeUrl(tab?.url);
 
   const mode = getCardMode(rt, currentTabId);
-  const displayState = getDisplayState(mode, rt);
   const attached = isAttachedHere(rt, currentTabId);
   const runtimeShown = rt !== null && mode !== 'other-idle' && snapshot !== null;
-  const loading = snapshot === null || (tab === null && !runtimeShown);
-
-  /* Pause controls only apply to a capture attached to this tab. */
   const attachedRuntime = runtimeShown && attached && rt !== null;
-  const pauseDeadline = attachedRuntime && rt.state === 'PAUSED_BUFFERING' ? rt.pauseDeadline : null;
-  const countdownActive = pauseDeadline !== null;
-  const manualPause = attachedRuntime && rt.state === 'PAUSED_BUFFERING' && rt.pauseDeadline === null;
-  const liveTimerActive = attachedRuntime && rt.state === 'LISTENING' && rt.startedAt !== null;
-  const tickNow = useCountdownTick(countdownActive || liveTimerActive);
+  const isListening = attachedRuntime && rt.state === 'LISTENING';
+  const isGenerating = runtimeShown && rt?.state === 'GENERATING';
 
-  /* Identity. */
+  /* Identity — clean title + optional channel (never "Standalone video"). */
   const info = getCardVideoInfo(mode, rt, tab, capturable, youTubeTab);
   const otherLive = mode === 'other-live' && rt !== null;
-  const otherTitle = rt?.video?.title.trim() || 'Unknown video';
-  const contextLabel = runtimeShown && rt?.captureAttached ? (attached ? 'On this tab' : otherLive ? 'On another tab' : null) : null;
-  const metaParts = [info.channel, info.playlistTitle ?? (info.showStandalone ? 'Standalone video' : '')].filter(
-    (part): part is string => part !== '',
-  );
-  const metaLabel = metaParts.join(' · ');
+  const otherTitle = rt?.video?.title.trim() || 'Active lecture';
+  const channelLabel = info.channel.trim();
 
-  /* Metrics. */
-  const metricsAvailable =
-    runtimeShown && rt !== null && (rt.sessionId !== null || rt.captureAttached || rt.state !== 'IDLE');
-  const chunksLabel = metricsAvailable && rt ? String(rt.chunkCount) : '—';
-  const bufferedLabel = metricsAvailable && rt ? formatDurationWords(rt.bufferedSeconds) : '—';
-  const bufferedTitle = metricsAvailable && rt ? `${formatTimestamp(rt.bufferedSeconds)} recorded` : bufferedLabel;
-  const timeLabel =
-    metricsAvailable && rt && rt.video !== null && rt.duration > 0
-      ? `${formatTimestamp(rt.currentTime)} / ${formatTimestamp(rt.duration)}`
-      : '—';
-  const noteVersion = runtimeShown && rt && rt.latestNoteVersion !== null ? rt.latestNoteVersion : null;
+  /* Video time positioned cleanly at top-left. */
+  const hasDuration =
+    runtimeShown && rt !== null && rt.video !== null && rt.duration > 0;
+  const currentTimeText = hasDuration
+    ? `${formatTimestamp(rt.currentTime)} / ${formatTimestamp(rt.duration)}`
+    : runtimeShown && rt !== null && rt.currentTime > 0
+      ? formatTimestamp(rt.currentTime)
+      : '0:00';
 
-  /* Hint line + pause countdown. */
-  const hintState: EngineState = mode === 'other-idle' ? 'IDLE' : (rt?.state ?? 'IDLE');
-  const hintText = getHintText(mode, rt, capturable);
-  const pauseTotalMs = rt?.pauseThresholdSeconds === 60 ? 60_000 : 30_000;
-  const pauseRemainingMs = pauseDeadline !== null ? Math.max(0, pauseDeadline - (tickNow + clockOffset)) : 0;
-  const pauseRemainingSeconds = Math.ceil(pauseRemainingMs / 1000);
-  const autoDraftProgress = Math.min(100, Math.max(0, (pauseRemainingMs / pauseTotalMs) * 100));
-
-  /* Dynamic-island summary: state, live timer / countdown, chunks. */
-  const [islandOpen, setIslandOpen] = useState(false);
-  const aiKey = loading ? 'loading' : aiStatusFor(hintState);
-  const orbState = orbStateFor(hintState, loading);
-  const elapsedSeconds =
-    attachedRuntime && rt?.startedAt != null
-      ? Math.max(0, Math.floor((tickNow + clockOffset - rt.startedAt) / 1000))
-      : null;
-  const islandTimer = countdownActive
-    ? `${pauseRemainingSeconds}s`
-    : elapsedSeconds !== null
-      ? formatTimestamp(elapsedSeconds)
-      : metricsAvailable && rt && rt.currentTime > 0
-        ? formatTimestamp(rt.currentTime)
-        : '--:--';
-  const islandChunks = metricsAvailable && rt ? `${rt.chunkCount} clip${rt.chunkCount === 1 ? '' : 's'}` : 'No clips';
-  const islandStateLabel = loading ? 'LOADING' : (AI_STATES[aiKey]?.label ?? 'Standby');
-
-  /* Rolling transcript preview (only for a session that is attached). */
-  const showTranscript = runtimeShown && rt !== null && rt.sessionId !== null && rt.captureAttached;
-  const latestTranscript = showTranscript && typeof rt.latestTranscript === 'string' ? rt.latestTranscript.trim() : '';
+  /* Rolling transcript accumulator so "Read more" expands smoothly to show all lines. */
+  const sessionId = runtimeShown && rt ? rt.sessionId : null;
+  const latestRaw =
+    runtimeShown && rt && rt.captureAttached && typeof rt.latestTranscript === 'string'
+      ? rt.latestTranscript.trim()
+      : '';
   const detectedLanguageCode =
-    showTranscript && typeof rt.detectedLanguage === 'string' ? rt.detectedLanguage.trim() : '';
+    runtimeShown && rt && rt.captureAttached && typeof rt.detectedLanguage === 'string'
+      ? rt.detectedLanguage.trim()
+      : '';
   const detectedLanguage = detectedLanguageCode ? languageLabel(detectedLanguageCode) : '';
-  const transcriptStreaming = attachedRuntime && rt.state === 'LISTENING';
 
-  /* Last error for the runtime on display. */
-  const lastError = runtimeShown && rt && typeof rt.lastError === 'string' ? rt.lastError.trim() : '';
+  const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const nextIdRef = useRef(1);
+  const lastSessionRef = useRef<string | null>(null);
+  const lastTextRef = useRef('');
 
-  /* Primary action. */
+  useEffect(() => {
+    if (sessionId !== lastSessionRef.current) {
+      lastSessionRef.current = sessionId;
+      lastTextRef.current = '';
+      setLines([]);
+      setExpanded(false);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!latestRaw || latestRaw === lastTextRef.current) return;
+    lastTextRef.current = latestRaw;
+    const stamp =
+      rt && rt.currentTime > 0 ? formatTimestamp(rt.currentTime) : '';
+    const id = nextIdRef.current++;
+    setLines((prev) => {
+      if (prev.length > 0 && prev[prev.length - 1]?.text === latestRaw) return prev;
+      return [...prev, { id, time: stamp, text: latestRaw }];
+    });
+  }, [latestRaw, rt]);
+
+  const latestLine = lines[lines.length - 1] ?? null;
+  const earlierLines = lines.slice(0, -1);
+  const showTranscriptArea = attachedRuntime || lines.length > 0;
+
+  /* Last error — never swallow real errors. */
+  const lastError =
+    runtimeShown && rt && typeof rt.lastError === 'string' ? rt.lastError.trim() : '';
+
+  /* Primary button. */
   let blockedReason = '';
   if (!attached) {
-    if (tab === null) blockedReason = 'Checking the active tab…';
+    if (tab === null) blockedReason = 'Checking active tab…';
     else if (currentTabId === null) blockedReason = 'No active tab';
     else if (!capturable) blockedReason = 'Open a video page';
   }
   const primaryDisabled = primaryBusy !== null || (!attached && blockedReason !== '');
   const primaryLabel =
     primaryBusy === 'stop'
-      ? 'Stopping & saving…'
+      ? 'Saving…'
       : primaryBusy === 'start'
         ? 'Starting…'
         : attached
           ? 'Stop & Save'
           : 'Start Listening';
   const primaryIconState = primaryBusy !== null ? 'c' : attached ? 'b' : 'a';
-  const primaryTitle = attached
-    ? 'Stop capture and save the session to your library'
-    : blockedReason || 'Start buffering audio and capturing frames for this tab';
-
-  /* Secondary actions: only for a capture attached to this tab. */
-  const generatingActive = runtimeShown && rt?.state === 'GENERATING';
-  const generateIsBusy = generateBusy || generatingActive;
-  const notAttachedHint = 'Start listening on this tab first';
-
-  /*
-   * While listening/armed we show only the live transcript (no premature
-   * "Filter key moments" / "Draft note" checklist — those only run when a
-   * draft is triggered).
-   */
-  const showListeningTrace = false;
-  const listeningSteps: ThinkingStep[] = [];
-
-  /*
-   * Rare UI TaskList pipeline while GENERATING. Nothing is pre-ticked: the
-   * snapshot does not report per-stage completion, so we never fake progress.
-   */
-  const pipelineTasks: Task[] = [
-    { id: 'transcribe', label: 'Transcribe audio' },
-    { id: 'moments', label: 'Pick key moments' },
-    { id: 'frames', label: 'Save snapshots' },
-    { id: 'draft', label: 'Write your notes' },
-    { id: 'quiz', label: 'Build practice quiz' },
-  ];
 
   return (
-    <Card
-      className="min-w-0 gap-4 rounded-2xl border-[var(--border-default)] shadow-none"
-      aria-label="Live capture"
+    <motion.section
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
+      aria-label="Live session"
+      className="flex min-w-0 flex-1 flex-col gap-4"
     >
-      <CardHeader className="gap-1.5 px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-          <StatusBadge state={displayState} loading={loading} />
-          {contextLabel ? <span className="text-[11.5px] text-muted-foreground">{contextLabel}</span> : null}
-          {noteVersion !== null ? (
-            <Badge
-              variant="outline"
-              className="ml-auto h-[22px] border-[var(--border-default)] bg-[var(--surface-card)] px-2 text-[11px] font-medium text-muted-foreground"
-              title={`Latest draft note: version ${noteVersion}`}
-            >
-              <Notebook weight="duotone" aria-hidden="true" />
-              <span>v{noteVersion} draft</span>
-            </Badge>
-          ) : null}
-        </div>
-        <CardTitle
-          className="line-clamp-2 pt-0.5 text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words"
+      {/* Top row: Video time (top-left) + minimal live dot */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-card px-2.5 py-1 text-[11.5px] font-medium text-[var(--text-secondary)] tabular-nums">
+          <Clock weight="duotone" className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <DigitSwap value={currentTimeText} direction="up" className="leading-none" />
+        </span>
+
+        {isListening ? (
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--accent)]">
+            <span className="size-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+            <span className="t-shimmer" data-text="Listening">
+              Listening
+            </span>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Video title */}
+      <header className="min-w-0 space-y-1">
+        <h1
+          className="line-clamp-2 font-serif text-[21px] leading-[1.22] font-medium tracking-[-0.02em] text-foreground break-words"
           title={info.title}
         >
-          {info.title}
-        </CardTitle>
-        {metaLabel ? (
-          <CardDescription className="line-clamp-2 text-[12.5px] leading-relaxed break-words" title={metaLabel}>
-            {metaLabel}
-          </CardDescription>
+          <TextReveal key={info.title} as="span" text={info.title} stagger={0.02} blur={4} />
+        </h1>
+        {channelLabel ? (
+          <p className="truncate text-[12.5px] text-muted-foreground">{channelLabel}</p>
         ) : null}
+      </header>
 
-        {/* Rare UI GlowOrb + beUI DynamicIsland: ambient capture state at a glance, expandable for state / timer / chunks. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1.5">
-          <GlowOrb
-            state={orbState}
-            size={44}
-            colors={ORB_COLORS}
-            rim={ORB_RIM}
-            aria-hidden="true"
-            className="shrink-0"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto min-w-0 rounded-full p-0 hover:bg-transparent"
-            onClick={() => setIslandOpen((open) => !open)}
-            onMouseEnter={() => setIslandOpen(true)}
-            onMouseLeave={() => setIslandOpen(false)}
-            onFocus={() => setIslandOpen(true)}
-            onBlur={() => setIslandOpen(false)}
-            aria-expanded={islandOpen}
-            aria-label={`Capture details: ${islandStateLabel}, ${islandTimer}, ${islandChunks}`}
-            title="Capture details — hover or press to expand"
-          >
-            <DynamicIsland
-              view={islandOpen ? 'details' : null}
-              compact={
-                <>
-                  <Waveform size={13} weight="bold" aria-hidden="true" />
-                  <span className="tabular-nums">{islandTimer}</span>
-                  <span className="opacity-50" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="tabular-nums">
-                    {metricsAvailable && rt ? `${rt.chunkCount}` : '—'}
-                  </span>
-                </>
-              }
-              className="pointer-events-none"
-            >
-              <DynamicIslandView
-                id="details"
-                className="min-w-[172px] flex-col items-start justify-start gap-0.5 px-4 py-2.5 text-left"
-              >
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] uppercase">
-                  <Waveform size={12} weight="bold" aria-hidden="true" />
-                  {islandStateLabel}
-                </span>
-                <span className="flex items-center gap-1.5 text-[11.5px] tabular-nums opacity-80">
-                  <Timer size={12} weight="duotone" aria-hidden="true" />
-                  {islandTimer}
-                  <span className="opacity-50" aria-hidden="true">
-                    ·
-                  </span>
-                  {islandChunks}
-                </span>
-              </DynamicIslandView>
-            </DynamicIsland>
-          </Button>
-        </div>
-      </CardHeader>
+      {/* Compact language dropdowns */}
+      {controls ? <div className="min-w-0">{controls}</div> : null}
 
-      <CardContent className="flex min-w-0 flex-col gap-3 px-5">
-        {controls ? <div className="min-w-0">{controls}</div> : null}
+      {/* Other-tab notice when applicable */}
+      {otherLive ? (
+        <Alert className="gap-1 rounded-xl border-[var(--border-default)] bg-card px-3 py-2.5">
+          <Monitor weight="duotone" aria-hidden="true" className="text-muted-foreground" />
+          <AlertTitle className="text-[12.5px] font-semibold">Listening on another tab</AlertTitle>
+          <AlertDescription className="text-[12px] break-words">{otherTitle}</AlertDescription>
+        </Alert>
+      ) : null}
 
-        {otherLive ? (
-          <Alert className="gap-1 rounded-xl border-[var(--border-default)] bg-[var(--surface-inset)] px-3 py-2.5">
-            <Monitor weight="duotone" aria-hidden="true" className="text-muted-foreground" />
-            <AlertTitle className="text-[13px] font-semibold">Listening on another tab</AlertTitle>
-            <AlertDescription className="text-[12.5px] break-words">{otherTitle}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <ItemGroup
-          className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)_minmax(0,1.45fr)] gap-2"
-          aria-label="Live capture metrics"
-        >
-          <Item variant="outline" size="xs" role="listitem" className={METRIC_TILE_CLASS}>
-            <ItemTitle className={METRIC_LABEL_CLASS}>Clips</ItemTitle>
-            <ItemDescription className={METRIC_VALUE_CLASS} title={chunksLabel}>
-              {/* Rare UI AnimatedCounter: digits roll when chunks arrive. */}
-              {metricsAvailable && rt ? (
-                <AnimatedCounter value={rt.chunkCount} duration={0.55} className="font-semibold text-foreground" />
-              ) : (
-                '—'
-              )}
-            </ItemDescription>
-          </Item>
-          <Item variant="outline" size="xs" role="listitem" className={METRIC_TILE_CLASS}>
-            <ItemTitle className={METRIC_LABEL_CLASS}>Recorded</ItemTitle>
-            <ItemDescription className={METRIC_VALUE_CLASS} title={bufferedTitle}>
-              {/* beUI DigitSwap: buffered duration glyphs roll with tabular slots. */}
-              {metricsAvailable && rt ? (
-                <DigitSwap value={bufferedLabel} className="font-semibold" />
-              ) : (
-                bufferedLabel
-              )}
-            </ItemDescription>
-          </Item>
-          <Item variant="outline" size="xs" role="listitem" className={METRIC_TILE_CLASS}>
-            <ItemTitle className={METRIC_LABEL_CLASS}>Video time</ItemTitle>
-            <ItemDescription className={METRIC_VALUE_CLASS} title={timeLabel}>
-              {timeLabel}
-            </ItemDescription>
-          </Item>
-        </ItemGroup>
-
-        {showListeningTrace ? (
-          <ThinkingTrace
-            title="Live capture"
-            steps={listeningSteps}
-            defaultOpen={false}
-            className="min-w-0 bg-[var(--surface-inset)] [&_button>span:nth-child(2)]:shrink-0 [&_button>span:nth-child(2)]:whitespace-nowrap [&_button>span:nth-child(3)]:min-w-0 [&_button>span:nth-child(3)]:truncate"
-          />
-        ) : null}
-
-        {generatingActive ? (
-          <div
-            className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-3"
-            role="group"
-            aria-label="Drafting note"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <Loader variant="dot-matrix" size={16} label="Drafting note" className="shrink-0 text-foreground" />
-              <TextShimmer duration={2.2} className="text-[13px] leading-snug font-medium text-foreground">
-                Drafting note…
-              </TextShimmer>
-              <AgentAvatar name="Benchmate" size={22} thinking className="ml-auto" />
-            </div>
-            <div inert aria-label="Drafting pipeline (progress reported by the engine)" className="min-w-0 select-none">
-              <TaskList tasks={pipelineTasks} size="sm" accent="var(--accent)" />
-            </div>
-          </div>
-        ) : null}
-
-        {showTranscript ? (
-          <Item
-            variant="muted"
-            size="sm"
-            className="min-w-0 gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-3 py-2.5"
-          >
-            <ItemMedia
-              variant="icon"
-              className="size-8 rounded-xl bg-[var(--tile-butter)] text-[var(--tile-icon)]"
-              aria-hidden="true"
-            >
-              <ClosedCaptioning weight="duotone" className="size-4" />
-            </ItemMedia>
-            <ItemContent className="min-w-0 gap-0.5">
-              <ItemTitle className="w-full min-w-0 text-[11px] font-medium text-muted-foreground">
-                <span className="truncate">
-                  Live transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
-                </span>
-              </ItemTitle>
-              {latestTranscript ? (
-                /* Beautiful UI StreamingText: the rolling preview reveals word by word as new chunks land. */
-                <StreamingText
-                  text={latestTranscript}
-                  active={transcriptStreaming}
-                  className="min-w-0 gap-0 [&_p]:line-clamp-2 [&_p]:text-[13px] [&_p]:leading-snug! [&_p]:break-words"
-                />
-              ) : (
-                <ItemDescription
-                  className="line-clamp-2 text-[13px] leading-snug break-words text-muted-foreground italic"
-                  title={undefined}
-                >
-                  {rt?.state === 'LISTENING' ? (
-                    <TextShimmer duration={2.2} className="not-italic">
-                      Listening for speech…
-                    </TextShimmer>
-                  ) : (
-                    'No transcript yet'
-                  )}
-                </ItemDescription>
-              )}
-            </ItemContent>
-          </Item>
-        ) : null}
-
-        {/* Rare UI AiStatus + transitions.dev text-states-swap hint line */}
-        <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-3 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <AiStatus
-              state={aiKey}
-              states={AI_STATES}
-              timer={false}
-              className="h-6 min-w-0 max-w-full overflow-hidden text-[13px] text-foreground"
-            />
-            {hintState === 'GENERATING' ? (
-              <Loader
-                variant="dots"
-                size={10}
-                label="Generating"
-                className="ml-auto shrink-0 text-muted-foreground"
-              />
-            ) : null}
-          </div>
-          <p className="flex items-start gap-2 text-[12.5px] leading-snug text-muted-foreground">
-            <HintIcon state={hintState} />
-            <span className="min-w-0 flex-1 break-words">
-              {hintState === 'GENERATING' ? (
-                <TextShimmer duration={2.2} className="text-[12.5px] leading-snug font-medium">
-                  {hintText}
-                </TextShimmer>
-              ) : (
-                <HintLine text={hintText} />
-              )}
-            </span>
-          </p>
-        </div>
-
-        {countdownActive && pauseDeadline !== null ? (
-          <Alert
-            role="group"
-            aria-label="Pending auto-draft"
-            className="gap-2 rounded-xl border-[var(--warning-border)] bg-[var(--tile-butter)] px-3 py-3 [&>svg]:text-[var(--warning)]"
-          >
-            <Clock weight="duotone" aria-hidden="true" />
-            <AlertTitle className="text-[13px] font-semibold text-foreground">
-              Auto-draft in{' '}
-              <DigitSwap value={pauseRemainingSeconds} className="align-baseline font-semibold tabular-nums" />s
-            </AlertTitle>
-            <AlertDescription className="flex flex-col gap-2 text-[var(--text-secondary)]">
-              <Progress
-                value={autoDraftProgress}
-                aria-label="Time until auto-draft"
-                className="h-1.5 bg-[var(--warning-border)] [&_[data-slot=progress-indicator]]:bg-[var(--accent)]"
-              />
-            </AlertDescription>
-            <ButtonGroup
-              className="col-span-2 mt-1 w-full gap-2 [&>*:not(:first-child)]:rounded-l-full! [&>*:not(:first-child)]:border-l! [&>*:not(:last-child)]:rounded-r-full! [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-full!"
-              aria-label="Pending auto-draft actions"
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9"
-                onClick={onCancelPendingFlush}
-                disabled={cancelBusy || generateIsBusy}
-                aria-busy={cancelBusy}
-                title="Cancel auto-draft and keep your recording"
-              >
-                <IconSwap
-                  className="text-[13px]"
-                  state={cancelBusy ? 'c' : 'a'}
-                  a={<X weight="bold" className="size-3.5" />}
-                  b={null}
-                  c={<Spinner className="size-3.5" />}
-                />
-                <span>Cancel</span>
-              </Button>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                className="h-9 flex-1"
-                onClick={onGenerateNow}
-                disabled={generateIsBusy || cancelBusy}
-                aria-busy={generateIsBusy}
-                title="Draft the note right now"
-              >
-                {generateIsBusy ? (
-                  <Spinner className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <Sparkle weight="fill" className="size-3.5" aria-hidden="true" />
-                )}
-                <span>Generate Now</span>
-              </Button>
-            </ButtonGroup>
-          </Alert>
-        ) : null}
-
-        {manualPause ? (
-          <Alert
-            role="group"
-            aria-label="Manual draft mode"
-            className="gap-2 rounded-xl border-[var(--border-default)] bg-[var(--surface-inset)] px-3 py-3 [&>svg]:text-[var(--accent)]"
-          >
-            <Sparkle weight="duotone" aria-hidden="true" />
-            <AlertTitle className="text-[13px] font-semibold">Auto-draft is off</AlertTitle>
-            <AlertDescription className="text-[12.5px] leading-snug">
-              Generate the note whenever you are ready.
-            </AlertDescription>
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              className="col-span-2 mt-1 h-9 w-full"
-              onClick={onGenerateNow}
-              disabled={generateIsBusy || cancelBusy}
-              aria-busy={generateIsBusy}
-              title="Draft the note now"
-            >
-              {generateIsBusy ? (
-                <Spinner className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Sparkle weight="fill" className="size-3.5" aria-hidden="true" />
-              )}
-              <span>Generate Note Now</span>
-            </Button>
-          </Alert>
-        ) : null}
-
-        {lastError ? (
+      {/* Live transcript — fills remaining space; "Read more" smoothly expands earlier lines */}
+      <AnimatePresence initial={false}>
+        {showTranscriptArea ? (
           <motion.div
-            key={lastError}
-            initial={{ opacity: 0, x: reduce ? 0 : 0 }}
-            animate={{ opacity: 1, x: reduce ? 0 : [0, -4, 4, -2, 0] }}
-            transition={{ duration: 0.34, ease: PANEL_EASE }}
-            className="min-w-0"
+            key="transcript-box"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
+            transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
+            className="t-acc flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-[var(--border-subtle)] bg-card"
+            data-open={expanded ? 'true' : 'false'}
           >
-            <Alert
-              variant="destructive"
-              role="status"
-              className="gap-1 rounded-xl border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5"
-            >
-              <WarningCircle weight="fill" aria-hidden="true" />
-              <AlertTitle className="text-[13px] font-semibold">Last error</AlertTitle>
-              <AlertDescription className="text-[12.5px] leading-snug break-words">{lastError}</AlertDescription>
-            </Alert>
+            <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
+              <span className="truncate text-[11.5px] font-medium text-muted-foreground">
+                Transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
+              </span>
+              {lines.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  aria-expanded={expanded}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <span>{expanded ? 'Show less' : 'Read more'}</span>
+                  <CaretDown weight="bold" className="t-acc-chevron size-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            {/* Expanded earlier transcript (unfurls above the latest line in chronological order) */}
+            <div className="t-acc-panel">
+              <div className="t-acc-panel-inner">
+                {earlierLines.length > 0 ? (
+                  <div className="max-h-56 space-y-2 overflow-y-auto px-3.5 pb-2.5">
+                    {earlierLines.map((line) => (
+                      <div
+                        key={line.id}
+                        className="flex gap-2.5 text-[12.5px] leading-[1.6] text-[var(--text-secondary)]"
+                      >
+                        {line.time ? (
+                          <span className="shrink-0 pt-0.5 text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                            {line.time}
+                          </span>
+                        ) : null}
+                        <span className="min-w-0 flex-1 break-words">{line.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Latest transcript line with smooth StreamingText reveal */}
+            <div className={earlierLines.length > 0 && expanded ? 'border-t border-[var(--border-subtle)] px-3.5 py-3' : 'px-3.5 pb-3'}>
+              {latestLine ? (
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={latestLine.id}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6, filter: 'blur(2px)' }}
+                    animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
+                    transition={{ duration: reduce ? 0.12 : 0.24, ease: EASE }}
+                    className="flex gap-2.5 text-[13px] leading-[1.6] text-foreground"
+                  >
+                    {latestLine.time ? (
+                      <span className="shrink-0 pt-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                        {latestLine.time}
+                      </span>
+                    ) : null}
+                    <StreamingText
+                      text={latestLine.text}
+                      active={isListening}
+                      className="min-w-0 flex-1 gap-0 [&_p]:text-[13px] [&_p]:leading-[1.6] [&_p]:break-words"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
+                  Listening for speech…
+                </TextShimmer>
+              )}
+            </div>
           </motion.div>
         ) : null}
-      </CardContent>
+      </AnimatePresence>
 
-      <CardFooter className="flex-col items-stretch gap-2 border-[var(--border-subtle)] bg-[var(--surface-inset)] px-5 pt-5">
-        {/* beUI Magnetic + ActionSwapBlur label + transitions.dev icon-swap */}
+      {/* Finishing state when Stop & Save is generating notes */}
+      <AnimatePresence initial={false}>
+        {isGenerating ? (
+          <motion.div
+            key="generating"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ duration: reduce ? 0.14 : 0.24, ease: EASE }}
+            className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-card p-3.5"
+            role="status"
+            aria-label="Saving session"
+          >
+            <div className="flex items-center gap-2">
+              <Loader variant="dot-matrix" size={14} label="Saving" className="shrink-0 text-foreground" />
+              <TextShimmer duration={2.2} className="text-[12.5px] font-medium text-foreground">
+                Saving your session…
+              </TextShimmer>
+            </div>
+            <div inert className="select-none">
+              <TaskList tasks={SAVE_TASKS} size="sm" accent="var(--accent)" />
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Error feedback (never swallow real errors) */}
+      {lastError ? (
+        <motion.div
+          key={lastError}
+          initial={{ opacity: 0, x: 0 }}
+          animate={{ opacity: 1, x: reduce ? 0 : [0, -4, 4, -2, 0] }}
+          transition={{ duration: 0.34, ease: EASE }}
+        >
+          <Alert
+            variant="destructive"
+            role="status"
+            className="gap-1 rounded-xl border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5"
+          >
+            <WarningCircle weight="fill" aria-hidden="true" />
+            <AlertTitle className="text-[12.5px] font-semibold">Something went wrong</AlertTitle>
+            <AlertDescription className="text-[12px] leading-snug break-words">{lastError}</AlertDescription>
+          </Alert>
+        </motion.div>
+      ) : null}
+
+      {/* Actions pinned cleanly at bottom */}
+      <div className="mt-auto flex flex-col gap-2 pt-2">
         <Magnetic strength={0.14} className="w-full">
           <Button
             type="button"
             variant="default"
             size="lg"
-            className="h-11 w-full"
+            className="h-11 w-full rounded-full"
             onClick={onPrimary}
             disabled={primaryDisabled}
             aria-busy={primaryBusy !== null}
-            title={primaryTitle}
+            title={blockedReason || primaryLabel}
           >
             <IconSwap
               className="text-[16px]"
@@ -720,54 +375,36 @@ export function CaptureCard({
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 w-full min-w-0 px-2.5 max-[350px]:px-2"
+            className="h-9 w-full min-w-0 rounded-full px-3 text-[12px]"
             onClick={onCaptureFrame}
             disabled={frameBusy || !attached}
             aria-busy={frameBusy}
-            title={attached ? 'Grab the current video frame and save it to this session' : notAttachedHint}
+            title={attached ? 'Save the current frame' : 'Start listening first'}
           >
             {frameBusy ? (
               <Spinner className="size-3.5" aria-hidden="true" />
             ) : (
-              <Camera weight="duotone" className="size-3.5 max-[350px]:hidden" aria-hidden="true" />
+              <Camera weight="duotone" className="size-3.5" aria-hidden="true" />
             )}
             <ActionSwapBlurText value={frameBusy ? 'busy' : 'idle'}>
-              {frameBusy ? 'Capturing…' : 'Capture Frame'}
+              {frameBusy ? 'Saving…' : 'Capture Frame'}
             </ActionSwapBlurText>
           </Button>
+
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-9 w-full min-w-0 px-2.5 max-[350px]:px-2"
-            onClick={onGenerateNow}
-            disabled={generateIsBusy || cancelBusy || !attached}
-            aria-busy={generateIsBusy}
-            title={attached ? 'Draft a note from the audio recorded so far' : notAttachedHint}
+            className="t-learn h-9 w-full min-w-0 rounded-full px-3 text-[12px]"
+            onClick={() => openWorkspaceSafe()}
+            title="Open Workspace"
           >
-            {generateIsBusy ? (
-              <Spinner className="size-3.5" aria-hidden="true" />
-            ) : (
-              <Sparkle weight="duotone" className="size-3.5 max-[350px]:hidden" aria-hidden="true" />
-            )}
-            <ActionSwapBlurText value={generateIsBusy ? 'busy' : 'idle'}>
-              {generateIsBusy ? 'Generating…' : 'Generate Note'}
-            </ActionSwapBlurText>
+            <ArrowSquareOut weight="bold" className="size-3.5" aria-hidden="true" />
+            <span>Workspace</span>
+            <ArrowUpRight weight="bold" className="t-learn-chevron size-3 text-muted-foreground" aria-hidden="true" />
           </Button>
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 w-full"
-          onClick={() => openWorkspaceSafe()}
-          title="Open the full workspace: library, notes, slides and review"
-        >
-          <ArrowSquareOut weight="bold" aria-hidden="true" />
-          <span className="flex-1 text-left">Open Workspace</span>
-          <ArrowUpRight weight="bold" className="text-muted-foreground" aria-hidden="true" />
-        </Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </motion.section>
   );
 }

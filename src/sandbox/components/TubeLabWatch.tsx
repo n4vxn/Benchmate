@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { AudioLines, ChevronLeft, CirclePlay, ExternalLink, Play, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, CirclePlay, ExternalLink, Play } from 'lucide-react';
 import { setActiveVideo } from '../shim/capture-graph';
 import { formatClock, formatViews, languageTone, type SandboxVideo } from '../videos';
 
@@ -117,41 +117,32 @@ export function TubeLabWatch({ video, videos, onWatch, onHome, onPlaybackChange 
 
         <p className="tb-watch-desc">{video.description}</p>
 
-        <section className="tb-steps-card" aria-label="Try Ambient Notes live">
-          <h2 className="tb-steps-title">
-            <AudioLines size={17} aria-hidden="true" /> Try Ambient Notes on this clip — live
-          </h2>
+        <section className="tb-steps-card" aria-label="Try Benchmate live">
+          <h2 className="tb-steps-title">Try Benchmate on this clip</h2>
           <ol className="tb-steps-list">
             <li>
               <span className="tb-how-num">1</span>
               <span>
-                <strong>Keep the clip playing.</strong> The “extension” captures this tab’s audio straight from
-                this player with Web Audio + MediaRecorder. You still hear it.
+                <strong>Keep the lecture playing.</strong> Benchmate listens along as you watch,
+                capturing the spoken audio while playback continues normally.
               </span>
             </li>
             <li>
               <span className="tb-how-num">2</span>
               <span>
-                <strong>Click the Ambient Notes button (top-right).</strong> Paste your own Sarvam API key and
-                hit <em>Save &amp; Ready</em> for real transcription, notes and quizzes — or pick{' '}
-                <em>Try Demo Session</em> to use the built-in mock adapters. (After Try Demo Session, the
-                workspace opens; come back with “Back to TubeLab”.)
+                <strong>Open Benchmate (top-right).</strong> Click the Benchmate button in the
+                browser toolbar to open the side panel right beside the video.
               </span>
             </li>
             <li>
               <span className="tb-how-num">3</span>
               <span>
-                <strong>Press Start Listening.</strong> Audio chunks land every ~15 seconds. Hit{' '}
-                <em>Generate Now</em> (or pause for 30s) to draft a note, then open <strong>Dashboard</strong>{' '}
-                to read it in the real workspace.
+                <strong>Press Start Listening.</strong> Watch the live transcript appear as the
+                speaker talks. Pause or press <em>Generate Note Now</em> to create structured notes,
+                quizzes, Anki cards, and spoken recaps in your language.
               </span>
             </li>
           </ol>
-          <p className="tb-fine">
-            <ShieldCheck size={13} aria-hidden="true" /> Everything runs on this device. With no API key, the
-            mock adapters handle transcription and notes. Leaving this video page flushes the current capture —
-            the same thing happens on any generic site.
-          </p>
         </section>
 
         <p className="tb-credit">

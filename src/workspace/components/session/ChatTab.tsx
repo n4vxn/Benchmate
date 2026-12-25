@@ -110,13 +110,13 @@ export function ChatTab({ bundle, onOpenCitation, prefill }: ChatTabProps) {
       <ChatConversation
         scopeKey={sessionId}
         scopeLabel="this session"
-        intro={`Ask me anything about ${title}. I'll search this session's transcript and notes locally.`}
+        intro={`Ask me anything about ${title}. I'll search this lecture's transcript and notes.`}
         suggestions={suggestions}
         onAsk={handleAsk}
         onCitationClick={onOpenCitation}
         citationHref={youtubeCitationHref}
-        placeholder="Ask about this session…"
-        notice="EmbeddingGemma 2 + Sarvam-105B with a key · local fallback offline · saved on this device"
+        placeholder="Ask about this lecture…"
+        notice="Powered by EmbeddingGemma 2 and Sarvam 105B"
         persistence={persistence}
         prefill={prefill}
       />

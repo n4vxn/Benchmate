@@ -278,9 +278,9 @@ export function GlobalChatView({ library, onOpenSession }: GlobalChatViewProps) 
   /* --------------------------------- Render --------------------------------- */
 
   const canClear = messages.length > 0 && !historyLoading && !sending && !clearing;
-  const notice = `EmbeddingGemma 2 + Sarvam-105B across ${
+  const notice = `Powered by EmbeddingGemma 2 and Sarvam 105B across ${
     sessions.length === 1 ? '1 lecture' : `${sessions.length} lectures`
-  } · local fallback offline`;
+  }`;
 
   let cardBody;
   if (!library) {

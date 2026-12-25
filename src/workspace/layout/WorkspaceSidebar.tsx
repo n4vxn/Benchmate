@@ -3,9 +3,7 @@ import {
   ChatCircleDots,
   Gear,
   Graph,
-  HardDrive,
   House,
-  Waveform,
 } from '@phosphor-icons/react';
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
@@ -91,12 +89,12 @@ export function WorkspaceSidebar({
       className="[&_[data-slot=sidebar-inner]]:bg-[var(--surface-rail)]"
     >
       <SidebarHeader className="gap-2 px-3 pt-4 pb-1 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
-        <div className="flex items-center gap-2.5 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="flex items-center gap-2.5 px-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card text-[var(--accent)] shadow-[var(--shadow-soft)] ring-1 ring-[var(--border-subtle)]"
+            className="hidden font-serif text-[20px] font-medium text-[var(--text-primary)] group-data-[collapsible=icon]:inline"
             aria-hidden="true"
           >
-            <Waveform className="size-[19px]" weight="bold" aria-hidden="true" />
+            B
           </span>
           <div className="flex min-w-0 flex-1 flex-col leading-none group-data-[collapsible=icon]:hidden">
             <span className="truncate font-serif text-[21px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
@@ -209,23 +207,6 @@ export function WorkspaceSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-
-        <div className="flex items-center gap-2.5 rounded-2xl bg-card/60 px-2.5 py-2 ring-1 ring-[var(--border-subtle)] group-data-[collapsible=icon]:hidden">
-          <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--tile-sage)] text-[var(--tile-icon)]"
-            aria-hidden="true"
-          >
-            <HardDrive className="size-[17px]" weight="duotone" aria-hidden="true" />
-          </span>
-          <div className="grid min-w-0 flex-1 leading-tight">
-            <span className="truncate text-[12.5px] font-medium text-[var(--text-primary)]">
-              Local workspace
-            </span>
-            <span className="truncate text-[11px] text-[var(--text-secondary)]">
-              On-device storage
-            </span>
-          </div>
-        </div>
       </SidebarFooter>
     </Sidebar>
   );

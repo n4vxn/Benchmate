@@ -9,7 +9,6 @@ import {
   Lightbulb,
   Microphone,
   NotePencil,
-  Sparkle,
   Tag,
   Translate,
   YoutubeLogo,
@@ -19,7 +18,7 @@ import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action
 import { TextReveal } from '@/components/beui/text-reveal';
 import { IconTip } from './IconTip';
 import type { SessionBundle } from '../../data/types';
-import { formatDurationWords, formatTimestamp } from '../../../shared/format';
+import { formatTimestamp } from '../../../shared/format';
 import { sendBackgroundCommand } from '../../../shared/messaging';
 import { TRANSCRIPT_MODE_OPTIONS, languageLabel } from '../../../shared/settings';
 import type { EngineSnapshot, TranscriptMode } from '../../../shared/types';
@@ -86,7 +85,7 @@ export function SourcePane({
   canEditInNotes = true,
   onReloadBundle,
 }: SourcePaneProps) {
-  const { session, playlist, transcript, slides } = bundle;
+  const { session, playlist, transcript } = bundle;
 
   // Transcript mode (upcoming chunks): optimistic local value, synced to the
   // session record whenever a fresh bundle arrives.
@@ -169,17 +168,11 @@ export function SourcePane({
   const keptCount = transcript.reduce((total, entry) => total + (entry.kept ? 1 : 0), 0);
   const skippedCount = transcript.length - keptCount;
 
-  const durationLabel =
-    bundle.totalDurationSeconds > 0 ? formatTimestamp(bundle.totalDurationSeconds) : 'Unknown';
-  const bufferedLabel = formatDurationWords(bundle.bufferedSeconds);
-  const chunkCount = bundle.chunkCount;
-  const slideCount = slides.length;
-
   const noteChip = bundle.isPreviewNote
     ? 'Preview note'
     : bundle.note
       ? bundle.note.version != null
-        ? `v${bundle.note.version} ${bundle.savedNote?.status ?? 'draft'}`
+        ? `v${bundle.note.version}`
         : 'Saved note'
       : null;
 
@@ -326,7 +319,6 @@ export function SourcePane({
                 variant={bundle.isPreviewNote ? 'warning' : 'success'}
                 className={`${pillBaseClass} font-medium`}
               >
-                {bundle.isPreviewNote ? <Sparkle size={12} weight="duotone" className="size-3" aria-hidden="true" /> : null}
                 {noteChip}
               </Badge>
             ) : null}
@@ -340,7 +332,7 @@ export function SourcePane({
               disabled={savingMode}
               className="h-auto w-fit max-w-full flex-wrap gap-0.5 rounded-full bg-[var(--surface-subtle)] p-0.5"
               aria-label="Transcript mode"
-              title="Transcript mode for upcoming audio chunks"
+              title="Transcript mode"
             >
               {TRANSCRIPT_MODE_OPTIONS.map((option) => (
                 <ToggleGroupItem
@@ -474,28 +466,6 @@ export function SourcePane({
           </CardContent>
         </Card>
 
-        <div className="session-source__meta" role="group" aria-label="Session metadata">
-          <span>Duration {durationLabel}</span>
-          <span className="session-source__dot" aria-hidden="true">
-            ·
-          </span>
-          <span>{bufferedLabel} buffered</span>
-          <span className="session-source__dot" aria-hidden="true">
-            ·
-          </span>
-          <span>
-            {chunkCount} {chunkCount === 1 ? 'chunk' : 'chunks'}
-          </span>
-          <span className="session-source__dot" aria-hidden="true">
-            ·
-          </span>
-          <span>
-            {slideCount === 0
-              ? 'No slides captured'
-              : `${slideCount} ${slideCount === 1 ? 'slide' : 'slides'} captured`}
-          </span>
-        </div>
-
         <section className="session-transcript" aria-label="Transcript">
           <div className="session-transcript__head">
             <h2 className="session-transcript__title">
@@ -527,8 +497,8 @@ export function SourcePane({
                   No transcript yet
                 </EmptyTitle>
                 <EmptyDescription className="max-w-[46ch] text-[13px] leading-[1.6] text-[var(--text-secondary)] [&_strong]:font-semibold [&_strong]:text-[var(--text-primary)]">
-                  Audio is buffered while the video plays. Pause for 2.5 seconds, finish the video,
-                  or press <strong>Generate Note Now</strong> in the side panel to draft one.
+                  Audio is recorded while the video plays. Pause the lecture, finish the video, or
+                  press <strong>Generate Note Now</strong> in the side panel to write your notes.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

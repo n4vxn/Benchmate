@@ -1119,12 +1119,9 @@ export class Engine {
       metadata: task.video,
     });
 
-    // Frames were sampled while the user watched (scene changes + every ~18s).
-    // At flush time only saved frames that sit near filtered/flagged moments are
-    // sent to the VisionAdapter — no grabbing the last slide at pause time.
+    // Frames are kept purely as timestamped visual snapshots (no OCR / Doc AI call).
     const frames = await this.selectFramesForGeneration(task, filterResult);
-
-    const visionResults = await adapters.vision.analyzeFrames({ frames, metadata: task.video });
+    const visionResults: VisionResult[] = [];
 
     // Target language for the note; source language comes from the transcript
     // (falling back to the session's detected language, then English).

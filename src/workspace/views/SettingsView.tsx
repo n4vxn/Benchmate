@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Save,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -339,7 +338,7 @@ export function SettingsView({
               <CardHeader>
                 <CardTitle className={CARD_TITLE_CLASS} id="settings-ai-title">
                   <span className={cn(CARD_ICON_TILE_CLASS, 'bg-[var(--tile-butter)]')} aria-hidden="true">
-                    <Sparkles className="size-4" strokeWidth={1.75} />
+                    <SlidersHorizontal className="size-4" strokeWidth={1.75} />
                   </span>
                   <span>AI provider</span>
                 </CardTitle>
@@ -364,7 +363,7 @@ export function SettingsView({
                     <InputGroup className="bg-card">
                       <InputGroupInput
                         id="settings-sarvam-key"
-                        className="h-10 font-mono text-xs"
+                        className="h-10 text-xs"
                         type={showApiKey ? 'text' : 'password'}
                         value={draft.apiKey}
                         onChange={(event) =>
@@ -732,7 +731,7 @@ export function SettingsView({
                       </EmptyHeader>
                     </Empty>
                   ) : (
-                    <div className="flex flex-col gap-0.5 p-2 font-mono text-[11.5px] leading-relaxed">
+                    <div className="flex flex-col gap-0.5 p-2 text-[11.5px] leading-relaxed">
                       {logEntries.map((entry, index) => (
                         <div
                           key={`${entry.id || 'log'}-${index}`}
@@ -747,13 +746,13 @@ export function SettingsView({
                           </span>
                           <Badge
                             variant="soft"
-                            className="h-[18px] shrink-0 rounded-sm px-1.5 font-mono text-[10px] font-semibold tracking-wide uppercase"
+                            className="h-[18px] shrink-0 rounded-sm px-1.5 text-[10px] font-semibold tracking-wide uppercase"
                           >
                             {entry.source}
                           </Badge>
                           <Badge
                             variant={levelBadgeVariant(entry.level)}
-                            className="h-[18px] shrink-0 rounded-sm px-1.5 font-mono text-[10px] font-semibold tracking-wide uppercase"
+                            className="h-[18px] shrink-0 rounded-sm px-1.5 text-[10px] font-semibold tracking-wide uppercase"
                           >
                             {entry.level}
                           </Badge>

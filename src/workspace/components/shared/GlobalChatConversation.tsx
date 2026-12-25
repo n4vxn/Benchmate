@@ -4,7 +4,6 @@ import {
   Clock,
   Lightbulb,
   ListChecks,
-  Sparkle,
   Trash,
   User,
 } from '@phosphor-icons/react';
@@ -325,12 +324,11 @@ export function GlobalChatConversation({
                       className="font-serif text-[32px] leading-[1.08] font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)] sm:text-[38px]"
                     />
                     <p className="ws-reveal max-w-[440px] text-[14px] leading-[1.6] text-pretty text-[var(--text-secondary)]">
-                      Answers come from your library&apos;s transcripts and notes — nothing leaves
-                      this device.
+                      Answers come from your library&apos;s transcripts and notes.
                     </p>
                     {notice ? (
                       <span className="ws-reveal mt-0.5 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-1 text-[11.5px] leading-[1.4] font-medium text-[var(--text-secondary)]">
-                        <Sparkle size={12} weight="duotone" className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
                         <span className="min-w-0">{notice}</span>
                       </span>
                     ) : null}
@@ -547,7 +545,7 @@ export function GlobalChatConversation({
           </div>
           {notice ? (
             <p className="flex items-center justify-center gap-1.5 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)] px-4 pb-2.5 text-center text-[11px] leading-[1.5] text-[var(--text-tertiary)]">
-              <Sparkle size={12} weight="duotone" className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden="true" />
               <span>{notice}</span>
             </p>
           ) : null}

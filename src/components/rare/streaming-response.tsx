@@ -276,7 +276,7 @@ function renderInline(nodes: Inline[], ctx: Ctx): React.ReactNode[] {
             ctx.i += 1
             return [
                 <Word key={`w${ctx.i}`} animate={ctx.i > ctx.from} ink={ctx.ink}>
-                    <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[0.85em] dark:bg-white/[0.08]">
+                    <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[0.88em] dark:bg-white/[0.08]">
                         {node.text}
                     </code>
                 </Word>,
@@ -374,12 +374,12 @@ function CodeBlock({ lang, text, children }: { lang: string; text: string; child
     return (
         <div className="overflow-hidden rounded-2xl border border-black/[0.06] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
             <div className="flex h-9 items-center justify-between pr-1.5 pl-4 text-[12px] text-black/45 dark:text-white/45">
-                <span className="font-mono">{lang || 'code'}</span>
+                <span>{lang || 'code'}</span>
                 <IconButton label={copied ? 'Copied' : 'Copy code'} onClick={copy} className="size-7">
                     <SwapIcon on={copied} off={<Copy className="size-3.5" />} onIcon={<Check className="size-3.5" />} />
                 </IconButton>
             </div>
-            <pre className="overflow-x-auto px-4 pb-4 font-mono text-[13px] leading-6">
+            <pre className="overflow-x-auto px-4 pb-4 text-[13px] leading-6">
                 <code>{children}</code>
             </pre>
         </div>

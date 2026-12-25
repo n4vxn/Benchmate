@@ -9,7 +9,6 @@ import {
   Play,
   Playlist as PlaylistIcon,
   ShareNetwork,
-  Sparkle,
   Warning,
   X,
 } from '@phosphor-icons/react';
@@ -1463,7 +1462,7 @@ export function GraphView({ library, onOpenSession }: GraphViewProps) {
 
         {!library && !hasGraphNodes ? (
           <p className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
-            <Sparkle size={14} weight="duotone" className="text-[var(--accent)]" aria-hidden="true" />
+            <CircleNotch size={14} className="animate-spin text-[var(--accent)]" aria-hidden="true" />
             Waiting for your library to load — the graph updates as soon as sessions arrive.
           </p>
         ) : null}

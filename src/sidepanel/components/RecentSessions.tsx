@@ -86,7 +86,7 @@ function RecentRow({ entry, index }: { entry: RecentEntry; index: number }) {
   const title = session.title.trim() || 'Untitled video';
   const subtitle = playlistTitle || (session.channel ?? '').trim() || 'Untitled video';
   const hasDraft = session.latestNoteVersion !== null && session.latestNoteVersion > 0;
-  const noteLabel = hasDraft ? `v${session.latestNoteVersion} draft` : 'No note yet';
+  const noteLabel = hasDraft ? `v${session.latestNoteVersion}` : 'No note yet';
   const amountLabel =
     session.totalBufferedSeconds > 0
       ? `${formatTimestamp(session.totalBufferedSeconds)} recorded`

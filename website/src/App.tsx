@@ -1,0 +1,1382 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  BookOpenCheck,
+  Camera,
+  ChevronDown,
+  Clock,
+  Columns2,
+  Columns3,
+  Copy,
+  Download,
+  ExternalLink,
+  Headphones,
+  House,
+  Lightbulb,
+  MessageCircle,
+  Mic,
+  MicVocal,
+  PanelLeft,
+  Pause,
+  Pencil,
+  Play,
+  RefreshCw,
+  Send,
+  Settings,
+  Square,
+  Trash2,
+  Waypoints,
+} from 'lucide-react';
+
+// shadcn/ui primitives
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+// beautifului.dev (5 components)
+import {
+  ContextCards,
+  InsightCards,
+  StreamingText,
+  ThinkingTrace,
+  ToolChips,
+} from '@/components/beautiful';
+
+// beui.dev (6 components)
+import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
+import { DigitSwap } from '@/components/beui/digit-swap';
+import { Magnetic } from '@/components/beui/magnetic';
+import { TextReveal } from '@/components/beui/text-reveal';
+import { TextShimmer } from '@/components/beui/text-shimmer';
+
+// rareui.com components
+import { GlowOrb } from '@/components/rare/glow-orb';
+import { ScrollProgress } from '@/components/rare/scroll-progress';
+import { StreamingResponse } from '@/components/rare/streaming-response';
+import { TaskList } from '@/components/rare/task-list';
+
+const SANDBOX_URL = 'https://benchmate-egb.pages.dev/sandbox';
+const EXTENSION_ZIP_URL = '/benchmate-extension.zip';
+const REPO_URL = 'https://github.com/n4vxn/Benchmate';
+
+const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'product', label: 'Product' },
+  { id: 'how-it-works', label: 'How it works' },
+  { id: 'features', label: 'Features' },
+  { id: 'languages', label: 'Languages' },
+  { id: 'models', label: 'Models' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const LANGUAGES: Array<{ name: string; native?: string }> = [
+  { name: 'English' },
+  { name: 'Hindi', native: 'हिन्दी' },
+  { name: 'Bengali', native: 'বাংলা' },
+  { name: 'Tamil', native: 'தமிழ்' },
+  { name: 'Telugu', native: 'తెలుగు' },
+  { name: 'Marathi', native: 'मराठी' },
+  { name: 'Gujarati', native: 'ગુજરાતી' },
+  { name: 'Kannada', native: 'ಕನ್ನಡ' },
+  { name: 'Malayalam', native: 'മലയാളം' },
+  { name: 'Punjabi', native: 'ਪੰਜਾਬੀ' },
+  { name: 'Odia', native: 'ଓଡ଼ିଆ' },
+  { name: 'Assamese', native: 'অসমীয়া' },
+  { name: 'Urdu', native: 'اردو' },
+  { name: 'Nepali', native: 'नेपाली' },
+  { name: 'Sanskrit', native: 'संस्कृतम्' },
+  { name: 'Konkani', native: 'कोंकणी' },
+  { name: 'Kashmiri', native: 'कश्मीरी' },
+  { name: 'Sindhi', native: 'सिंधी' },
+  { name: 'Maithili', native: 'मैथिली' },
+  { name: 'Manipuri', native: 'মৈতৈলোন্' },
+  { name: 'Bodo', native: 'बड़ो' },
+  { name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ' },
+  { name: 'Dogri', native: 'डोगरी' },
+];
+
+const MODELS = [
+  { id: 'Saaras v4', label: 'Speech to text', desc: 'Live transcription and microphone questions in chat.' },
+  { id: 'Sarvam Prism', label: 'Moment filtering', desc: 'Removes ads and filler when writing your notes.' },
+  { id: 'Sarvam 105B', label: 'Notes & synthesis', desc: 'Structured notes, concepts, quiz cards, chat answers, and recap scripts.' },
+  { id: 'Mayura / Translate', label: 'Translation', desc: 'Translates notes across 22 Indian languages and English.' },
+  { id: 'EmbeddingGemma 2', label: 'Embeddings', desc: 'Understands meaning across your lectures for fast semantic search.' },
+  { id: 'Bulbul v3', label: 'Voice playback', desc: 'Audio Notes, 2-voice podcast recaps, and hands-free Audio Drill.' },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'Do I need to set up an API key?',
+    a: 'No. Everything works out of the box with no keys or setup required.',
+  },
+  {
+    q: 'Does it work outside YouTube?',
+    a: 'Yes. YouTube attaches automatically; any other video site attaches when you press Start.',
+  },
+  {
+    q: 'How does it handle Hinglish or Tanglish?',
+    a: 'Live transcription runs in code-mix mode via Saaras v4, keeping mixed Indian languages and English exactly as spoken.',
+  },
+  {
+    q: 'Can I make Anki cards from my lectures?',
+    a: 'Yes. Benchmate automatically turns every lecture into Anki cards and active-recall quizzes.',
+  },
+];
+
+type SurfaceId = 'workspace' | 'sidepanel';
+
+export function App() {
+  const [installOpen, setInstallOpen] = useState(false);
+  const [surface, setSurface] = useState<SurfaceId>('workspace');
+  const [paneMode, setPaneMode] = useState<'2' | '3'>('3');
+  const [studyTab, setStudyTab] = useState('notes');
+  const [summaryOpen, setSummaryOpen] = useState(true);
+  const [podcastPlaying, setPodcastPlaying] = useState(false);
+  const [listenActive, setListenActive] = useState(false);
+  const [showQuizAnswer, setShowQuizAnswer] = useState(true);
+  const [spTranscriptExpanded, setSpTranscriptExpanded] = useState(false);
+  const [spNoteLang, setSpNoteLang] = useState('English');
+  const [codeMixMode, setCodeMixMode] = useState<'auto' | 'codemix' | 'roman'>('codemix');
+  const [drillRevealed, setDrillRevealed] = useState(false);
+  const [noteLang, setNoteLang] = useState('English');
+  const [copied, setCopied] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [personalNote, setPersonalNote] = useState(
+    'Revise TLB miss cost vs page fault latency before Sunday GATE mock.',
+  );
+
+  // Measure transitions.dev .t-tabs sliding pill position
+  const tabsBarRef = useRef<HTMLDivElement>(null);
+  const wsTabRef = useRef<HTMLButtonElement>(null);
+  const spTabRef = useRef<HTMLButtonElement>(null);
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number }>({ left: 4, width: 140 });
+
+  const updatePill = useCallback(() => {
+    const activeBtn = surface === 'workspace' ? wsTabRef.current : spTabRef.current;
+    if (!activeBtn) return;
+    setPillStyle({ left: activeBtn.offsetLeft, width: activeBtn.offsetWidth });
+  }, [surface]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    document.fonts?.ready.then(updatePill).catch(() => {});
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
+
+  const handleCopy = () => {
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#faf9f6] text-[#1c1b18]">
+      {/* Header */}
+      <header className="sticky top-0 z-40 border-b border-[#e6e3dc] bg-[#faf9f6]/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-6">
+          <a href="#overview" className="flex shrink-0 items-center">
+            <span className="font-serif text-[21px] font-medium tracking-[-0.02em]">Benchmate</span>
+          </a>
+
+          <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-[#57534e] md:flex" aria-label="Sections">
+            <a href="#product" className="transition-colors hover:text-[#1c1b18]">Product</a>
+            <a href="#features" className="transition-colors hover:text-[#1c1b18]">Features</a>
+            <a href="#languages" className="transition-colors hover:text-[#1c1b18]">Languages</a>
+            <a href="#models" className="transition-colors hover:text-[#1c1b18]">Models</a>
+            <a href="#faq" className="transition-colors hover:text-[#1c1b18]">FAQ</a>
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="t-learn bm-learn hidden items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#57534e] hover:text-[#1c1b18] sm:inline-flex"
+            >
+              <span>GitHub</span>
+              <ArrowUpRight className="t-learn-chevron size-3.5" aria-hidden="true" />
+            </a>
+            <Button asChild size="sm" className="h-9 rounded-full bg-[#1c1b18] px-4 text-[13px] font-medium text-[#faf9f6] hover:bg-[#33312b]">
+              <a href={SANDBOX_URL} target="_blank" rel="noreferrer">Test simulation</a>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {/* Clean Editorial Hero */}
+        <section id="overview" className="pt-14 pb-8 lg:pt-20 lg:pb-10">
+          <div className="mx-auto max-w-[780px] px-6 text-center">
+            <h1 className="font-serif text-[clamp(42px,5.6vw,66px)] leading-[1.04] font-medium tracking-[-0.03em] text-[#1c1b18]">
+              <TextReveal as="span" text="Watch any lecture." stagger={0.045} blur={4} className="block" />
+              <span className="mt-1 block font-serif font-normal italic text-[#d95f33]">
+                Keep what clicks.
+              </span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-[60ch] text-[16.5px] leading-[1.65] text-[#57534e]">
+              Benchmate is a Chrome extension that listens along while you watch videos or listen
+              to lectures in your browser. It turns what you hear into live transcripts, structured
+              notes, quizzes, Anki cards, and spoken recaps in your language.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Magnetic strength={0.14}>
+                <Button asChild size="lg" className="h-12 rounded-full bg-[#1c1b18] px-6 text-[14.5px] font-medium text-[#faf9f6] hover:bg-[#33312b]">
+                  <a href={SANDBOX_URL} target="_blank" rel="noreferrer">
+                    <span>Test Simulation Here</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              </Magnetic>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => setInstallOpen(true)}
+                className="h-12 rounded-full border-[#d6d2c9] bg-white px-6 text-[14.5px] font-medium text-[#1c1b18] hover:bg-[#f3f1eb]"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                <span>Download Extension Here</span>
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        {/* 1:1 Interactive Replica of Benchmate (Workspace + Live Side Panel) */}
+        <section id="product" className="border-b border-[#e6e3dc] pb-14 lg:pb-16">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            {/* transitions.dev .t-tabs sliding surface switcher */}
+            <div className="mb-5 flex flex-wrap items-center justify-center gap-4">
+              <div ref={tabsBarRef} className="t-tabs bm-surface-tabs" role="tablist" aria-label="Product surface">
+                <div
+                  className="t-tabs-pill"
+                  style={{
+                    width: pillStyle.width,
+                    transform: `translateX(${pillStyle.left}px)`,
+                  }}
+                />
+                <button
+                  ref={wsTabRef}
+                  type="button"
+                  role="tab"
+                  aria-selected={surface === 'workspace'}
+                  onClick={() => setSurface('workspace')}
+                  className="t-tab"
+                >
+                  Study Workspace
+                </button>
+                <button
+                  ref={spTabRef}
+                  type="button"
+                  role="tab"
+                  aria-selected={surface === 'sidepanel'}
+                  onClick={() => setSurface('sidepanel')}
+                  className="t-tab inline-flex items-center gap-1.5"
+                >
+                  <span className="t-badge bm-live-badge" data-open={surface === 'sidepanel' ? 'true' : 'false'}>
+                    <span className="t-badge-dot size-1.5 rounded-full bg-[#d95f33]" />
+                  </span>
+                  <span>Live Side Panel</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Active Surface Container (transitions.dev .t-panel-slide) */}
+            <div key={surface} className="t-panel-slide bm-slide-reveal" data-open="true">
+              {surface === 'workspace' ? (
+                <div className="overflow-hidden rounded-2xl border border-[#e6e3dc] bg-white shadow-[0_24px_64px_rgba(28,27,24,0.08)]">
+                  {/* Window Header with colored macOS dots */}
+                  <div className="flex items-center border-b border-[#e6e3dc] bg-[#f5f4ef] px-4 py-2.5">
+                    <div className="flex gap-2" aria-hidden="true">
+                      <span className="size-3 rounded-full bg-[#ff5f57]" />
+                      <span className="size-3 rounded-full bg-[#febc2e]" />
+                      <span className="size-3 rounded-full bg-[#28c840]" />
+                    </div>
+                  </div>
+
+                  {/* Real 3-column Workspace Body (matches extension screenshot) */}
+                  <div
+                    className={`grid grid-cols-1 ${
+                      paneMode === '3' ? 'lg:grid-cols-[206px_minmax(0,1fr)]' : ''
+                    }`}
+                  >
+                    {/* 1. Real Workspace Sidebar */}
+                    {paneMode === '3' ? (
+                      <aside className="hidden flex-col justify-between border-r border-[#e6e3dc] bg-[#f5f4ef] p-3 lg:flex">
+                        <div>
+                          <div className="mb-4 flex items-center justify-between px-2 pt-1">
+                            <div className="leading-tight">
+                              <div className="font-serif text-[16px] font-medium text-[#1c1b18]">Benchmate</div>
+                              <div className="text-[10.5px] text-[#858077]">Study workspace</div>
+                            </div>
+                          </div>
+
+                          <p className="mb-1 px-2.5 text-[10.5px] font-medium text-[#858077]">Workspace</p>
+                          <div className="space-y-0.5 text-[12.5px]">
+                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
+                              <House className="size-3.5" /> Home
+                            </div>
+                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
+                              <Waypoints className="size-3.5" /> Graph
+                            </div>
+                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
+                              <MessageCircle className="size-3.5" /> Chat
+                            </div>
+                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
+                              <BookOpenCheck className="size-3.5" /> Review
+                            </div>
+                          </div>
+
+                          <div className="mt-5 flex items-center justify-between px-2.5 text-[10.5px]">
+                            <span className="font-medium text-[#858077]">Recent</span>
+                            <span className="text-[#a8a29e]">All sessions</span>
+                          </div>
+                          <div className="mt-1 space-y-1 text-[12px]">
+                            <div className="truncate rounded-lg bg-[#e8e5dc] px-2.5 py-1.5 font-medium text-[#1c1b18]">
+                              Virtual Memory &amp; Paging
+                            </div>
+                            <div className="truncate rounded-lg px-2.5 py-1.5 text-[#57534e]">
+                              UPI कैसे काम करता है
+                            </div>
+                            <div className="truncate rounded-lg px-2.5 py-1.5 text-[#57534e]">
+                              GATE OS &middot; Deadlocks
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-[#e6e3dc] pt-3">
+                          <div className="flex items-center gap-2 px-2 py-1 text-[12px] text-[#57534e]">
+                            <Settings className="size-3.5" /> Settings
+                          </div>
+                        </div>
+                      </aside>
+                    ) : null}
+
+                    {/* 2 + 3 Container with Real Breadcrumb Header */}
+                    <div className="flex min-w-0 flex-col">
+                      {/* Real Workspace Top Bar (matches breadcrumb + bell + 2/3-pane + Export) */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eeece6] bg-[#faf9f6] px-4 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2 text-[12px] text-[#78716c]">
+                          <button
+                            type="button"
+                            onClick={() => setPaneMode((m) => (m === '3' ? '2' : '3'))}
+                            className="hidden cursor-pointer rounded-md p-1 text-[#78716c] hover:bg-[#eeece6] hover:text-[#1c1b18] lg:inline-flex"
+                            aria-label="Toggle sidebar"
+                          >
+                            <PanelLeft className="size-3.5" />
+                          </button>
+                          <ArrowLeft className="hidden size-3.5 text-[#b5b0a6] sm:inline" />
+                          <ArrowRight className="hidden size-3.5 text-[#b5b0a6] sm:inline" />
+                          <span className="truncate">
+                            Home &rsaquo; Standalone &rsaquo;{' '}
+                            <strong className="font-medium text-[#1c1b18]">Virtual Memory &amp; Paging</strong>
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          {/* Crisp notification bell button */}
+                          <div className="t-tt-wrap bm-tt">
+                            <button
+                              type="button"
+                              aria-label="3 study reminders"
+                              className="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#e6e3dc] bg-white text-[#57534e] transition-colors hover:bg-[#f3f1eb] hover:text-[#1c1b18]"
+                            >
+                              <Bell className="size-4" strokeWidth={1.8} />
+                              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d95f33] px-1 text-[9.5px] leading-none font-semibold text-white ring-2 ring-[#faf9f6] tabular-nums">
+                                3
+                              </span>
+                            </button>
+                            <span className="t-tt">3 cards due for review</span>
+                          </div>
+
+                          {/* Real 2/3-pane layout pill */}
+                          <div className="hidden items-center gap-0.5 rounded-full border border-[#e6e3dc] bg-white p-0.5 lg:inline-flex">
+                            <button
+                              type="button"
+                              onClick={() => setPaneMode('3')}
+                              className={`cursor-pointer rounded-full p-1 transition-colors ${
+                                paneMode === '3' ? 'bg-[#1c1b18] text-[#faf9f6]' : 'text-[#78716c] hover:text-[#1c1b18]'
+                              }`}
+                              aria-label="Three-pane view"
+                            >
+                              <Columns3 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPaneMode('2')}
+                              className={`cursor-pointer rounded-full p-1 transition-colors ${
+                                paneMode === '2' ? 'bg-[#1c1b18] text-[#faf9f6]' : 'text-[#78716c] hover:text-[#1c1b18]'
+                              }`}
+                              aria-label="Two-pane focus view"
+                            >
+                              <Columns2 className="size-3.5" />
+                            </button>
+                          </div>
+
+                          {/* Export pill with transitions.dev tooltip */}
+                          <div className="t-tt-wrap bm-tt">
+                            <button
+                              type="button"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#e6e3dc] bg-white px-2.5 text-[11.5px] font-medium text-[#1c1b18] hover:bg-[#f3f1eb]"
+                            >
+                              <Download className="size-3" />
+                              <span>Export</span>
+                              <ChevronDown className="size-3 text-[#78716c]" />
+                            </button>
+                            <span className="t-tt">Save notes as Markdown or JSON</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Real Source Pane + Study Pane split */}
+                      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+                        {/* Source Pane */}
+                        <div className="min-w-0 border-b border-[#eeece6] bg-[#faf9f6] p-5 lg:border-r lg:border-b-0 lg:p-6">
+                          {/* Collapsible Concise Summary Card (transitions.dev .t-acc) */}
+                          <div
+                            className="t-acc bm-summary-acc rounded-2xl border border-[#e6e3dc] bg-white"
+                            data-open={summaryOpen ? 'true' : 'false'}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setSummaryOpen((o) => !o)}
+                              className="flex w-full cursor-pointer items-center justify-between gap-2 px-5 py-3.5 text-left"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="inline-flex size-6 items-center justify-center rounded-md bg-[#fde8dc] text-[#b84821]">
+                                  <Lightbulb className="size-3.5" />
+                                </span>
+                                <span className="text-[13.5px] font-semibold text-[#1c1b18]">Concise summary</span>
+                              </div>
+                              <ChevronDown className="t-acc-chevron size-4 text-[#78716c]" aria-hidden="true" />
+                            </button>
+
+                            <div className="t-acc-panel">
+                              <div className="t-acc-panel-inner">
+                                <div className="border-t border-[#f1efe9] px-5 pt-3 pb-4">
+                                  <p className="mb-1 text-[12px] font-semibold text-[#1c1b18]">Overview</p>
+                                  <p className="text-[13px] leading-[1.6] text-[#44403c]">
+                                    Covers how the operating system splits process memory into fixed-size pages,
+                                    maps virtual addresses to physical frames via a page table, and handles page
+                                    faults when required pages remain on disk.
+                                  </p>
+                                  <div className="mt-3 flex items-center justify-between border-t border-[#f1efe9] pt-2.5 text-[11.5px] text-[#78716c]">
+                                    <span>4 key concepts</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setStudyTab('notes')}
+                                      className="t-learn bm-learn inline-flex cursor-pointer items-center gap-1 font-medium text-[#1c1b18]"
+                                    >
+                                      <span>Edit in notes</span>
+                                      <ExternalLink className="t-learn-chevron size-3" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Real Transcript Feed */}
+                          <div className="mt-5">
+                            <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+                              <div className="flex items-baseline gap-2">
+                                <h3 className="text-[15px] font-semibold text-[#1c1b18]">Transcript</h3>
+                                <span className="text-[11.5px] text-[#858077]">4 kept &middot; 1 skipped</span>
+                              </div>
+                              <Badge variant="outline" className="rounded-full border-[#e6e3dc] bg-white text-[10.5px] font-normal text-[#57534e]">
+                                हिन्दी &middot; English
+                              </Badge>
+                            </div>
+
+                            <div className="space-y-1">
+                              {[
+                                ['04:54', 'जब process को RAM से ज़्यादा memory चाहिए, तो OS pages को disk पर swap करता है।'],
+                                ['04:59', 'Page table virtual addresses को physical frames से map करती है।'],
+                                ['05:04', 'अगर ज़रूरी page RAM में नहीं है, तो page fault trigger होता है।'],
+                                ['05:09', 'Active working set को RAM में रखने से thrashing कम हो जाती है।'],
+                              ].map(([time, text]) => (
+                                <div key={time} className="flex gap-3 rounded-lg px-2 py-2 text-[13px] leading-[1.65] transition-colors hover:bg-white">
+                                  <span className="shrink-0 pt-0.5 font-medium text-[11px] text-[#858077] tabular-nums">{time}</span>
+                                  <span className="text-[#1c1b18]">{text}</span>
+                                </div>
+                              ))}
+
+                              <div className="mt-1 flex items-start gap-3 rounded-xl bg-[#f1efe9] px-3 py-2 text-[11.5px] text-[#78716c]">
+                                <span className="shrink-0 font-medium tabular-nums">05:14</span>
+                                <span>Skipped &middot; filler cue at start of segment</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Study Pane (All 5 real tabs: Notes | Slides | Connections | Quiz | Chat) */}
+                        <div className="min-w-0 bg-white p-5">
+                          <Tabs value={studyTab} onValueChange={setStudyTab} className="w-full">
+                            <TabsList className="mb-4 grid w-full grid-cols-5 rounded-full bg-[#f3f1eb] p-1">
+                              <TabsTrigger value="notes" className="rounded-full px-1 text-[11px]">Notes</TabsTrigger>
+                              <TabsTrigger value="slides" className="rounded-full px-1 text-[11px]">Slides</TabsTrigger>
+                              <TabsTrigger value="graph" className="rounded-full px-1 text-[11px]">Connections</TabsTrigger>
+                              <TabsTrigger value="quiz" className="rounded-full px-1 text-[11px]">Quiz</TabsTrigger>
+                              <TabsTrigger value="chat" className="rounded-full px-1 text-[11px]">Chat</TabsTrigger>
+                            </TabsList>
+
+                            {/* Notes + 2-Voice Podcast */}
+                            <TabsContent value="notes" className="m-0 space-y-4">
+                              <div>
+                                <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+                                  <span className="font-semibold tracking-[0.06em] text-[#78716c] uppercase">Your notes</span>
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="text-[#366844]">&#10003; Saved</span>
+                                    <button
+                                      type="button"
+                                      onClick={handleCopy}
+                                      className="inline-flex cursor-pointer items-center gap-1 text-[#57534e] hover:text-[#1c1b18]"
+                                    >
+                                      <Copy className="size-3" />
+                                      <span>{copied ? 'Copied' : 'Copy'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                                <textarea
+                                  value={personalNote}
+                                  onChange={(e) => setPersonalNote(e.target.value)}
+                                  rows={2}
+                                  className="w-full resize-none rounded-xl border border-[#e6e3dc] bg-[#faf9f6] px-3 py-2 text-[12px] text-[#1c1b18] outline-none focus:border-[#d95f33]"
+                                />
+                              </div>
+
+                              <Separator className="bg-[#eeece6]" />
+
+                              <div className="space-y-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[13.5px] font-semibold text-[#1c1b18]">Generated note</span>
+                                  <Badge className="rounded-full bg-[#fde8dc] px-2 py-0.5 text-[10px] font-semibold text-[#b84821] hover:bg-[#fde8dc]">
+                                    v2
+                                  </Badge>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setListenActive((v) => !v)}
+                                    className="h-8 gap-1.5 rounded-full border-[#e6e3dc] px-3 text-[11.5px]"
+                                  >
+                                    <ActionSwapBlurIcon value={listenActive ? 'stop' : 'play'} className="size-3.5">
+                                      {listenActive ? <Pause className="size-3.5" /> : <Headphones className="size-3.5" />}
+                                    </ActionSwapBlurIcon>
+                                    <ActionSwapBlurText value={listenActive ? 'stop' : 'play'}>
+                                      {listenActive ? 'Pause' : 'Listen'}
+                                    </ActionSwapBlurText>
+                                  </Button>
+
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => setPodcastPlaying((p) => !p)}
+                                    className="h-8 gap-1.5 rounded-full bg-[#1c1b18] px-3 text-[11.5px] text-[#faf9f6] hover:bg-[#33312b]"
+                                  >
+                                    <MicVocal className="size-3.5" />
+                                    <span>Podcast</span>
+                                  </Button>
+                                </div>
+
+                                {/* Real 2-Voice Recap Player Card */}
+                                <div className="space-y-2.5 rounded-xl border border-[#e6e3dc] bg-[#faf9f6] p-3">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="rounded-full bg-[#eeece6] px-2 py-0.5 text-[10px] font-semibold text-[#57534e]">
+                                      2-Voice Recap
+                                    </span>
+                                    <span className="truncate text-[10.5px] text-[#858077]">Virtual Memory &middot; Bulbul v3</span>
+                                  </div>
+
+                                  {/* Player bar using transitions.dev .t-icon-swap */}
+                                  <div className="flex items-center gap-2.5 rounded-full border border-[#e6e3dc] bg-white px-2 py-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setPodcastPlaying((p) => !p)}
+                                      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1c1b18] text-[#faf9f6]"
+                                      aria-label={podcastPlaying ? 'Pause recap' : 'Play recap'}
+                                    >
+                                      <span className="t-icon-swap" data-state={podcastPlaying ? 'b' : 'a'}>
+                                        <Play className="t-icon size-3 fill-current" data-icon="a" />
+                                        <Pause className="t-icon size-3 fill-current" data-icon="b" />
+                                      </span>
+                                    </button>
+                                    <span className="font-medium text-[10.5px] text-[#57534e] tabular-nums">
+                                      {podcastPlaying ? '0:19' : '0:16'} / 0:34
+                                    </span>
+                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eeece6]">
+                                      <div
+                                        className={`h-full rounded-full bg-[#d95f33] transition-all duration-300 ${
+                                          podcastPlaying ? 'w-[58%]' : 'w-[46%]'
+                                        }`}
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1 text-[11.5px] leading-[1.45] text-[#44403c]">
+                                    <p><strong className="text-[#d95f33]">Ritu:</strong> So paging lets a program use more memory than RAM?</p>
+                                    <p><strong className="text-[#d95f33]">Aditya:</strong> Bilkul. Active pages stay in RAM, and the page table handles the mapping.</p>
+                                  </div>
+                                </div>
+
+                                {/* Language & version row (matches real screenshot) */}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <select
+                                    value={noteLang}
+                                    onChange={(e) => setNoteLang(e.target.value)}
+                                    aria-label="Note language"
+                                    className="h-7 cursor-pointer rounded-full border border-[#e6e3dc] bg-white px-2.5 text-[11.5px] text-[#1c1b18] outline-none"
+                                  >
+                                    <option value="English">English</option>
+                                    <option value="Hindi">Hindi</option>
+                                    <option value="Malayalam">Malayalam</option>
+                                    <option value="Tamil">Tamil</option>
+                                    <option value="Bengali">Bengali</option>
+                                  </select>
+                                  <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-2.5 text-[11px]">
+                                    <RefreshCw className="size-3" /> Regenerate
+                                  </Button>
+                                  <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-2.5 text-[11px]">
+                                    <Pencil className="size-3" /> Edit
+                                  </Button>
+                                  <button
+                                    type="button"
+                                    className="ml-auto inline-flex size-7 items-center justify-center rounded-full text-[#a8a29e] hover:bg-[#f5f4ef] hover:text-[#57534e]"
+                                    aria-label="Delete note"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </button>
+                                </div>
+
+                                <StreamingText
+                                  active={false}
+                                  text="Key takeaway: Page faults require disk I/O, so keeping the working set inside RAM avoids thrashing."
+                                  className="text-[11.5px] leading-[1.55] text-[#57534e]"
+                                />
+                              </div>
+                            </TabsContent>
+
+                            {/* Slides */}
+                            <TabsContent value="slides" className="m-0 space-y-3">
+                              <p className="text-[12px] text-[#78716c]">Timestamped visual frames captured while you watch.</p>
+                              <div className="grid grid-cols-2 gap-2.5">
+                                {[
+                                  ['02:14', 'Page table layout'],
+                                  ['04:54', 'Swap to disk flow'],
+                                  ['07:32', 'TLB hit vs miss'],
+                                  ['11:08', 'Thrashing curve'],
+                                ].map(([ts, label]) => (
+                                  <div key={ts} className="overflow-hidden rounded-xl border border-[#e6e3dc] bg-[#faf9f6]">
+                                    <div className="relative flex aspect-video items-center justify-center bg-[#1c1b18] px-2 text-center text-[11px] font-medium text-[#e7e5e4]">
+                                      <span>{label}</span>
+                                      <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 font-medium text-[10px] text-white">
+                                        <Clock className="size-2.5" /> {ts}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </TabsContent>
+
+                            {/* Connections / Knowledge Graph */}
+                            <TabsContent value="graph" className="m-0 space-y-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {['paging', 'virtual memory', 'tlb cache', 'page fault', 'thrashing'].map((tag) => (
+                                  <Badge key={tag} variant="outline" className="rounded-full border-[#e6e3dc] bg-[#faf9f6] text-[11px] font-medium text-[#57534e]">
+                                    #{tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                              <div className="rounded-xl border border-[#e6e3dc] bg-[#faf9f6] p-3">
+                                <svg viewBox="0 0 320 185" width="100%" height="185" aria-label="Knowledge graph">
+                                  <line x1="78" y1="66" x2="160" y2="92" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2" />
+                                  <line x1="160" y1="92" x2="248" y2="54" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2" />
+                                  <line x1="160" y1="92" x2="238" y2="140" stroke="#C8C2B7" strokeWidth="1.5" strokeDasharray="4 4" />
+                                  <line x1="78" y1="66" x2="98" y2="142" stroke="#C8C2B7" strokeWidth="1.5" strokeDasharray="4 4" />
+                                  <circle cx="78" cy="66" r="15" fill="#FDE8DC" stroke="#D95F33" strokeWidth="1.8" />
+                                  <circle cx="160" cy="92" r="22" fill="#1C1B18" />
+                                  <circle cx="248" cy="54" r="14" fill="#E6EFE8" stroke="#6F9A78" strokeWidth="1.5" />
+                                  <circle cx="238" cy="140" r="13" fill="#ECE8F8" stroke="#8574BA" strokeWidth="1.5" />
+                                  <circle cx="98" cy="142" r="12" fill="#FDF2D5" stroke="#C99A3B" strokeWidth="1.5" />
+                                  <text x="160" y="96" textAnchor="middle" fill="#FAF9F6" fontSize="9.5" fontFamily="Inter">Paging</text>
+                                  <text x="78" y="96" textAnchor="middle" fill="#57534E" fontSize="9.5" fontFamily="Inter">OS Lec 04</text>
+                                  <text x="248" y="82" textAnchor="middle" fill="#57534E" fontSize="9.5" fontFamily="Inter">RAM</text>
+                                  <text x="238" y="167" textAnchor="middle" fill="#57534E" fontSize="9.5" fontFamily="Inter">TLB</text>
+                                  <text x="98" y="169" textAnchor="middle" fill="#57534E" fontSize="9.5" fontFamily="Inter">Anki</text>
+                                </svg>
+                              </div>
+                            </TabsContent>
+
+                            {/* Quiz + Audio Drill + Anki */}
+                            <TabsContent value="quiz" className="m-0 space-y-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-3 text-[11px]">
+                                  <Headphones className="size-3" /> Audio Drill
+                                </Button>
+                                <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-3 text-[11px]">
+                                  <BookOpenCheck className="size-3" /> Anki cards
+                                </Button>
+                              </div>
+
+                              <div className="rounded-xl border border-[#e6e3dc] bg-[#faf9f6] p-4">
+                                <div className="font-medium text-[10px] tracking-[0.06em] text-[#858077] uppercase">
+                                  Card 1 of 5 &middot; 05:04
+                                </div>
+                                <p className="mt-2 font-serif text-[18px] leading-[1.35] font-medium text-[#1c1b18]">
+                                  What triggers a page fault?
+                                </p>
+                                {showQuizAnswer ? (
+                                  <div className="mt-3 rounded-lg border border-[#e6e3dc] bg-white p-3 text-[12px] leading-[1.5] text-[#44403c]">
+                                    Accessing a virtual page that is not currently mapped into RAM. The OS fetches it from disk and updates the page table.
+                                  </div>
+                                ) : null}
+                                <div className="mt-3 flex gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setShowQuizAnswer((s) => !s)}
+                                    className="h-7 rounded-full px-3 text-[11px]"
+                                  >
+                                    {showQuizAnswer ? 'Hide answer' : 'Show answer'}
+                                  </Button>
+                                  <Button type="button" size="sm" className="h-7 rounded-full bg-[#1c1b18] px-3 text-[11px] text-[#faf9f6]">
+                                    Got it
+                                  </Button>
+                                </div>
+                              </div>
+                            </TabsContent>
+
+                            {/* Chat */}
+                            <TabsContent value="chat" className="m-0 space-y-3">
+                              <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-[#1c1b18] px-3.5 py-2 text-[12px] text-[#faf9f6]">
+                                Why does thrashing happen?
+                              </div>
+                              <div className="rounded-2xl rounded-tl-sm border border-[#e6e3dc] bg-[#faf9f6] p-3">
+                                <StreamingResponse
+                                  status="done"
+                                  actions={false}
+                                  text="When active pages exceed physical RAM, the OS swaps constantly to disk instead of running instructions [05:09]."
+                                  className="text-[12px] leading-[1.55] text-[#1c1b18]"
+                                />
+                              </div>
+                              <ContextCards
+                                label="Sources"
+                                items={[
+                                  {
+                                    id: 'src1',
+                                    title: 'Working set rule',
+                                    snippet: 'Active pages stay in RAM to prevent constant disk swapping.',
+                                    meta: '05:09',
+                                  },
+                                ]}
+                              />
+                              <div className="flex items-center gap-2 rounded-full border border-[#e6e3dc] bg-[#faf9f6] py-1 pr-1 pl-3.5 text-[12px] text-[#858077]">
+                                <span className="flex-1 truncate">Ask about this lecture…</span>
+                                <span className="inline-flex size-7 items-center justify-center rounded-full border border-[#e6e3dc] bg-white text-[#1c1b18]">
+                                  <Mic className="size-3.5" />
+                                </span>
+                                <span className="inline-flex size-7 items-center justify-center rounded-full bg-[#1c1b18] text-white">
+                                  <Send className="size-3" />
+                                </span>
+                              </div>
+                            </TabsContent>
+                          </Tabs>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* 1:1 Replica of YouTube Lecture + Benchmate Live Side Panel */
+                <div className="overflow-hidden rounded-2xl border border-[#e6e3dc] bg-[#0f0f0f] shadow-[0_24px_64px_rgba(28,27,24,0.14)]">
+                  <div className="flex items-center justify-between border-b border-white/10 bg-[#181818] px-4 py-2 text-[11px] text-[#a1a1aa]">
+                    <div className="flex items-center gap-3">
+                      <div className="flex gap-2" aria-hidden="true">
+                        <span className="size-3 rounded-full bg-[#ff5f57]" />
+                        <span className="size-3 rounded-full bg-[#febc2e]" />
+                        <span className="size-3 rounded-full bg-[#28c840]" />
+                      </div>
+                    </div>
+                    <span className="hidden text-[#a1a1aa] sm:inline">Live Side Panel</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px]">
+                    {/* Dark YouTube lecture stage */}
+                    <div className="flex flex-col p-5">
+                      <div className="relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#18181b] p-6">
+                        <div className="flex items-center justify-between">
+                          <span className="rounded-md bg-black/60 px-2.5 py-1 font-medium text-[10.5px] text-white/80">
+                            CS201 &middot; Lecture 04
+                          </span>
+                          <span className="rounded-md bg-[#d95f33] px-2 py-0.5 text-[10px] font-semibold text-white">
+                            CAPTURING
+                          </span>
+                        </div>
+                        <div className="mx-auto max-w-[420px] rounded-xl border border-white/15 bg-white/5 px-5 py-4 text-center">
+                          <p className="font-medium text-[11px] tracking-[0.06em] text-[#ffb56b] uppercase">Virtual Memory</p>
+                          <p className="mt-1 font-serif text-[26px] leading-tight text-white">
+                            Virtual Address &rarr; Page Table &rarr; Frame
+                          </p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
+                            <div className="h-full w-[38%] rounded-full bg-[#ff0033]" />
+                          </div>
+                          <div className="flex justify-between font-medium text-[10.5px] text-white/70">
+                            <span>05:09 / 42:18</span>
+                            <span>1080p HD</span>
+                          </div>
+                        </div>
+                      </div>
+                      <h3 className="mt-4 text-[17px] font-semibold text-white">
+                        Virtual Memory &amp; Paging Explained &middot; हिन्दी में
+                      </h3>
+                      <p className="mt-1 text-[13px] text-[#a1a1aa]">Systems Lab India &middot; 148K views &middot; CS201 Operating Systems</p>
+                    </div>
+
+                    {/* Minimal Single-Session Side Panel (1:1 with updated extension UI) */}
+                    <div className="flex flex-col gap-4 border-t border-white/10 bg-[#faf9f6] p-4 text-[#1c1b18] lg:border-t-0 lg:border-l">
+                      {/* Top row: Video time (top-left) + subtle live dot */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e6e3dc] bg-white px-2.5 py-1 text-[11px] font-medium text-[#57534e] tabular-nums">
+                          <Clock className="size-3 text-[#858077]" />
+                          <DigitSwap value="05:09 / 42:18" direction="up" className="leading-none" />
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#d95f33]">
+                          <span className="size-1.5 animate-pulse rounded-full bg-[#d95f33]" />
+                          <span className="t-shimmer bm-shimmer" data-text="Listening">
+                            Listening
+                          </span>
+                        </span>
+                      </div>
+
+                      {/* Clean video title */}
+                      <div className="space-y-0.5">
+                        <div className="line-clamp-2 font-serif text-[19px] leading-[1.22] font-medium tracking-[-0.02em] text-[#1c1b18]">
+                          Virtual Memory &amp; Paging Explained
+                        </div>
+                        <div className="truncate text-[12px] text-[#78716c]">Systems Lab India</div>
+                      </div>
+
+                      {/* Two compact language dropdowns */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e6e3dc] bg-white px-2.5 text-[11.5px] font-medium text-[#1c1b18]">
+                          Audio: Auto
+                          <ChevronDown className="size-3 text-[#78716c]" />
+                        </span>
+                        <select
+                          value={spNoteLang}
+                          onChange={(e) => setSpNoteLang(e.target.value)}
+                          aria-label="Note language"
+                          className="h-7 cursor-pointer rounded-full border border-[#e6e3dc] bg-white px-2.5 text-[11.5px] font-medium text-[#1c1b18] outline-none"
+                        >
+                          <option value="English">Notes: English</option>
+                          <option value="Hindi">Notes: Hindi</option>
+                          <option value="Malayalam">Notes: Malayalam</option>
+                          <option value="Tamil">Notes: Tamil</option>
+                        </select>
+                      </div>
+
+                      {/* Minimal transcript card: fills remaining space + smooth Read more (.t-acc) */}
+                      <div
+                        className="t-acc flex min-h-[160px] flex-1 flex-col rounded-2xl border border-[#e6e3dc] bg-white"
+                        data-open={spTranscriptExpanded ? 'true' : 'false'}
+                      >
+                        <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
+                          <span className="text-[11px] font-medium text-[#78716c]">
+                            Transcript &middot; हिन्दी
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSpTranscriptExpanded((v) => !v)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-[#1c1b18] hover:bg-[#f3f1eb]"
+                          >
+                            <span>{spTranscriptExpanded ? 'Show less' : 'Read more'}</span>
+                            <ChevronDown className="t-acc-chevron size-3" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="t-acc-panel">
+                          <div className="t-acc-panel-inner">
+                            <div className="space-y-2 px-3.5 pb-2.5 text-[12px] leading-[1.6] text-[#57534e]">
+                              <p>
+                                <span className="mr-1.5 text-[10.5px] font-medium text-[#858077] tabular-nums">04:59</span>
+                                Page table virtual addresses को physical frames से map करती है।
+                              </p>
+                              <p>
+                                <span className="mr-1.5 text-[10.5px] font-medium text-[#858077] tabular-nums">05:04</span>
+                                अगर ज़रूरी page RAM में नहीं है, तो page fault trigger होता है।
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          className={`px-3.5 ${
+                            spTranscriptExpanded ? 'border-t border-[#eeece6] py-2.5' : 'pb-3'
+                          } text-[12.5px] leading-[1.6] text-[#1c1b18]`}
+                        >
+                          <span className="mr-1.5 text-[10.5px] font-medium text-[#858077] tabular-nums">05:09</span>
+                          Active working set को RAM में रखने से thrashing कम हो जाती है।
+                        </div>
+                      </div>
+
+                      {/* Minimal actions */}
+                      <div className="mt-auto space-y-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setSurface('workspace')}
+                          className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#1c1b18] text-[12.5px] font-medium text-[#faf9f6] hover:bg-[#33312b]"
+                        >
+                          <Square className="size-3 fill-current" />
+                          <span>Stop &amp; Save</span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button type="button" size="sm" variant="outline" className="h-8 gap-1 rounded-full border-[#e6e3dc] bg-white text-[11.5px]">
+                            <Camera className="size-3" /> Capture Frame
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSurface('workspace')}
+                            className="t-learn bm-learn h-8 gap-1 rounded-full border-[#e6e3dc] bg-white text-[11.5px]"
+                          >
+                            <ExternalLink className="size-3" />
+                            <span>Workspace</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* How it works */}
+        <section id="how-it-works" className="border-b border-[#e6e3dc] py-20 lg:py-24">
+          <div className="mx-auto max-w-[1200px] px-6">
+            <div className="mb-10 max-w-[520px]">
+              <p className="font-medium text-[11.5px] tracking-[0.08em] text-[#78716c] uppercase">How it works</p>
+              <h2 className="mt-2 font-serif text-[clamp(30px,3.6vw,40px)] leading-[1.1] font-medium tracking-[-0.02em]">
+                From lecture playback to practice
+              </h2>
+            </div>
+            <div className="divide-y divide-[#e6e3dc] border-y border-[#e6e3dc]">
+              {[
+                ['01', 'Listen live', 'Press Start on YouTube or any video site. Audio transcribes in the spoken language, including Hinglish and Tanglish.'],
+                ['02', 'Notes on pause', 'Pause or finish to generate structured notes in your chosen language, with filler removed and timestamps preserved.'],
+                ['03', 'Connect & ask', 'Links concepts into a knowledge graph and indexes every lecture with EmbeddingGemma 2 so you can search by meaning or voice.'],
+                ['04', 'Revise by ear', 'Generate Anki cards, run active-recall quizzes, play a 2-voice podcast recap, or step through hands-free Audio Drill.'],
+              ].map(([num, title, desc]) => (
+                <div key={num} className="grid grid-cols-1 gap-3 py-7 md:grid-cols-[72px_220px_1fr] md:items-baseline md:gap-8">
+                  <span className="font-medium text-[12px] text-[#d95f33] tabular-nums">{num}</span>
+                  <h3 className="font-serif text-[22px] font-medium">{title}</h3>
+                  <p className="max-w-[60ch] text-[15px] leading-[1.65] text-[#57534e]">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Alternating Feature Showcase Rows */}
+        <section id="features" className="border-b border-[#e6e3dc] bg-[#f5f4ef] py-20 lg:py-24">
+          <div className="mx-auto max-w-[1160px] space-y-20 px-6 lg:space-y-24">
+            {/* Row 1: Code-mixed speech */}
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+              <div>
+                <p className="font-medium text-[11.5px] tracking-[0.08em] text-[#78716c] uppercase">
+                  Multilingual speech
+                </p>
+                <h2 className="mt-2 font-serif text-[clamp(30px,3.6vw,42px)] leading-[1.08] font-medium tracking-[-0.025em] text-[#1c1b18]">
+                  When teachers switch languages mid-sentence.
+                </h2>
+                <p className="mt-4 max-w-[46ch] text-[15.5px] leading-[1.68] text-[#57534e]">
+                  Most note tools break the moment a lecture jumps between Hindi, Tamil, Malayalam,
+                  and English. Benchmate transcribes natural spoken audio with{' '}
+                  <strong className="font-semibold text-[#1c1b18]">Saaras v4</strong> so every
+                  explanation stays intact.
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-[#e6e3dc] bg-white p-6 shadow-[0_12px_36px_rgba(28,27,24,0.05)] sm:p-8">
+                <div className="mb-5 flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['auto', 'Auto-detect'],
+                      ['codemix', 'Code-mix'],
+                      ['roman', 'Roman'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setCodeMixMode(id)}
+                      className={`cursor-pointer rounded-full border px-3.5 py-1 text-[12px] font-medium transition-colors ${
+                        codeMixMode === id
+                          ? 'border-[#1c1b18] bg-[#1c1b18] text-[#faf9f6]'
+                          : 'border-[#e6e3dc] bg-[#f5f4ef] text-[#57534e] hover:text-[#1c1b18]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <p className="font-serif text-[21px] leading-[1.5] text-[#1c1b18]">
+                  {codeMixMode === 'roman'
+                    ? '“Page table virtual addresses ko physical frames se map karti hai.”'
+                    : codeMixMode === 'auto'
+                      ? '“जब process को RAM से ज़्यादा memory चाहिए, तो OS pages को disk पर swap करता है।”'
+                      : '“Page table virtual addresses को physical frames से map करती है।”'}
+                </p>
+                <p className="mt-4 text-[12.5px] text-[#858077]">
+                  Captured directly from a CS201 lecture in real time.
+                </p>
+              </div>
+            </div>
+
+            {/* Row 2: Connected knowledge graph */}
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+              <div className="order-2 rounded-3xl border border-[#e6e3dc] bg-white p-6 shadow-[0_12px_36px_rgba(28,27,24,0.05)] sm:p-8 lg:order-1">
+                <svg viewBox="0 0 420 220" width="100%" height="220" aria-label="Knowledge graph">
+                  <line x1="95" y1="84" x2="210" y2="112" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2.5" />
+                  <line x1="210" y1="112" x2="328" y2="72" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2.5" />
+                  <line x1="210" y1="112" x2="305" y2="168" stroke="#C8C2B7" strokeWidth="2" strokeDasharray="5 5" />
+                  <line x1="95" y1="84" x2="128" y2="174" stroke="#C8C2B7" strokeWidth="2" strokeDasharray="5 5" />
+                  <circle cx="95" cy="84" r="22" fill="#FDE8DC" stroke="#D95F33" strokeWidth="2" />
+                  <circle cx="210" cy="112" r="30" fill="#1C1B18" />
+                  <circle cx="328" cy="72" r="20" fill="#E6EFE8" stroke="#6F9A78" strokeWidth="2" />
+                  <circle cx="305" cy="168" r="19" fill="#ECE8F8" stroke="#8574BA" strokeWidth="2" />
+                  <circle cx="128" cy="174" r="18" fill="#FDF2D5" stroke="#C99A3B" strokeWidth="2" />
+                  <text x="210" y="117" textAnchor="middle" fill="#FAF9F6" fontSize="12" fontWeight="500" fontFamily="Inter">
+                    Paging
+                  </text>
+                  <text x="95" y="124" textAnchor="middle" fill="#57534E" fontSize="11.5" fontFamily="Inter">
+                    OS Lec 04
+                  </text>
+                  <text x="328" y="110" textAnchor="middle" fill="#57534E" fontSize="11.5" fontFamily="Inter">
+                    Virtual RAM
+                  </text>
+                  <text x="305" y="204" textAnchor="middle" fill="#57534E" fontSize="11.5" fontFamily="Inter">
+                    Page Fault
+                  </text>
+                  <text x="128" y="209" textAnchor="middle" fill="#57534E" fontSize="11.5" fontFamily="Inter">
+                    Anki Cards
+                  </text>
+                </svg>
+              </div>
+
+              <div className="order-1 lg:order-2">
+                <p className="font-medium text-[11.5px] tracking-[0.08em] text-[#78716c] uppercase">
+                  Connected study
+                </p>
+                <h2 className="mt-2 font-serif text-[clamp(30px,3.6vw,42px)] leading-[1.08] font-medium tracking-[-0.025em] text-[#1c1b18]">
+                  Every lecture links together.
+                </h2>
+                <p className="mt-4 max-w-[46ch] text-[15.5px] leading-[1.68] text-[#57534e]">
+                  Topics extracted from each session map into one interactive graph, so concepts from
+                  last week&apos;s playlist connect directly to what you&apos;re watching today.
+                </p>
+              </div>
+            </div>
+
+            {/* Row 3: Audio-first revision */}
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+              <div>
+                <p className="font-medium text-[11.5px] tracking-[0.08em] text-[#78716c] uppercase">
+                  Listen &amp; recall
+                </p>
+                <h2 className="mt-2 font-serif text-[clamp(30px,3.6vw,42px)] leading-[1.08] font-medium tracking-[-0.025em] text-[#1c1b18]">
+                  Review without re-reading.
+                </h2>
+                <p className="mt-4 max-w-[46ch] text-[15.5px] leading-[1.68] text-[#57534e]">
+                  Play a spoken <strong className="font-semibold text-[#1c1b18]">Audio Note</strong>,
+                  catch up with a short <strong className="font-semibold text-[#1c1b18]">2-voice recap</strong>{' '}
+                  (Aditya &amp; Ritu), or step through hands-free{' '}
+                  <strong className="font-semibold text-[#1c1b18]">Audio Drill</strong> powered by
+                  Bulbul v3.
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-[#e6e3dc] bg-white p-6 shadow-[0_12px_36px_rgba(28,27,24,0.05)] sm:p-8">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex rounded-full bg-[#fde8dc] px-3 py-1 text-[11.5px] font-semibold text-[#b84821]">
+                    Audio Drill &middot; 2 / 5
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDrillRevealed((v) => !v)}
+                    className="cursor-pointer rounded-full border border-[#e6e3dc] bg-[#faf9f6] px-3 py-1 text-[11.5px] font-medium text-[#1c1b18] hover:bg-[#f3f1eb]"
+                  >
+                    {drillRevealed ? 'Hide answer' : 'Reveal answer'}
+                  </button>
+                </div>
+
+                <p className="mt-4 font-serif text-[21px] leading-[1.4] text-[#1c1b18]">
+                  Why does thrashing slow down the system?
+                </p>
+
+                <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#f1efe9]">
+                  <div
+                    className={`h-full rounded-full bg-[#d95f33] transition-all duration-500 ${
+                      drillRevealed ? 'w-full' : 'w-[62%]'
+                    }`}
+                  />
+                </div>
+
+                <p className="mt-3 text-[12.5px] leading-[1.55] text-[#78716c]">
+                  {drillRevealed
+                    ? 'The OS spends more time swapping pages between RAM and disk than executing instructions.'
+                    : 'Short pause before Bulbul v3 reads the answer aloud.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Audio & AI Trace band */}
+        <section className="border-b border-[#e6e3dc] py-20 lg:py-24">
+          <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 px-6 lg:grid-cols-2 lg:gap-10">
+            <Card className="rounded-2xl border-[#e6e3dc] bg-white py-0 shadow-none">
+              <CardHeader className="border-b border-[#eeece6] px-6 py-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-[11px] tracking-[0.08em] text-[#78716c] uppercase">Audio revision</p>
+                    <CardTitle className="mt-1 font-serif text-[24px] font-medium">Spoken notes &amp; drills</CardTitle>
+                  </div>
+                  <GlowOrb size={44} state={podcastPlaying || listenActive ? 'speaking' : 'idle'} colors={['#ffb56b', '#ffd98a', '#f2a488']} rim="#d95f33" />
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 px-6 py-6">
+                <TaskList
+                  size="sm"
+                  accent="#d95f33"
+                  tasks={[
+                    { id: 'a1', label: 'Audio Notes: spoken recap of any note (Bulbul v3)' },
+                    { id: 'a2', label: '2-Voice Podcast: Aditya & Ritu study dialogue' },
+                    { id: 'a3', label: 'Audio Drill: question, pause, answer' },
+                  ]}
+                />
+                <div className="pt-1">
+                  <ToolChips
+                    summary="Modes"
+                    items={[
+                      { id: 'm1', label: '11 voice languages', icon: <Headphones className="size-3" />, state: 'active' },
+                      { id: 'm2', label: 'Mic Q&A', icon: <Mic className="size-3" /> },
+                    ]}
+                  />
+                </div>
+                <TextShimmer as="p" duration={3} className="font-medium text-[11px] tracking-[0.04em] text-[#858077]">
+                  Built directly into the Notes, Quiz, and Chat tabs.
+                </TextShimmer>
+              </CardContent>
+            </Card>
+
+            <div className="flex flex-col gap-6">
+              <Card className="rounded-2xl border-[#e6e3dc] bg-white py-0 shadow-none">
+                <CardContent className="p-6">
+                  <ThinkingTrace
+                    title="Voice & semantic chat flow"
+                    defaultOpen
+                    steps={[
+                      { id: 'v1', label: 'Transcribe voice question (Saaras v4)', state: 'done' },
+                      { id: 'v2', label: 'Search lecture library (EmbeddingGemma 2)', state: 'done' },
+                      { id: 'v3', label: 'Write cited answer (Sarvam 105B)', state: 'active' },
+                    ]}
+                  />
+                </CardContent>
+              </Card>
+
+              <InsightCards
+                items={[
+                  { id: 'i1', title: 'Search', value: 'Semantic', caption: 'Find any idea across all your lectures.' },
+                  { id: 'i2', title: 'Flashcards', value: 'Anki cards', caption: 'Generated automatically from each lecture.' },
+                  { id: 'i3', title: 'Graph', value: 'Linked', caption: 'Connects topics across lectures.' },
+                ]}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Languages — Centered Cloud */}
+        <section id="languages" className="border-b border-[#e6e3dc] bg-[#f5f4ef] py-20 lg:py-24">
+          <div className="mx-auto max-w-[920px] px-6 text-center">
+            <h2 className="font-serif text-[clamp(32px,4vw,44px)] leading-[1.1] font-medium tracking-[-0.025em] text-[#1c1b18]">
+              All 22 Indian languages, plus English.
+            </h2>
+            <p className="mx-auto mt-4 max-w-[54ch] text-[15px] leading-[1.68] text-[#57534e]">
+              Transcribe, write notes, and translate across 23 languages &middot; spoken audio in
+              11 &middot; semantic search in 100+.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-2.5">
+              {LANGUAGES.map((lang) => (
+                <Badge
+                  key={lang.name}
+                  variant="outline"
+                  className="gap-1.5 rounded-full border-[#e2dfd7] bg-white px-4 py-1.5 text-[13px] font-normal text-[#1c1b18] shadow-[0_1px_2px_rgba(28,27,24,0.03)]"
+                >
+                  <span>{lang.name}</span>
+                  {lang.native ? <span className="text-[12px] text-[#858077]">{lang.native}</span> : null}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Models — Centered Heading */}
+        <section id="models" className="border-b border-[#e6e3dc] py-20 lg:py-24">
+          <div className="mx-auto max-w-[1040px] px-6">
+            <div className="mx-auto mb-10 max-w-[560px] text-center">
+              <h2 className="font-serif text-[clamp(32px,4vw,44px)] leading-[1.1] font-medium tracking-[-0.025em] text-[#1c1b18]">
+                Six Sarvam models working together
+              </h2>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-[#e6e3dc] bg-white">
+              <div className="divide-y divide-[#eeece6]">
+                {MODELS.map((m) => (
+                  <div key={m.id} className="grid grid-cols-1 gap-2 px-6 py-4 md:grid-cols-[200px_190px_1fr] md:items-center md:gap-6">
+                    <span className="w-fit rounded-full border border-[#f2d1c1] bg-[#fde8dc] px-3 py-0.5 text-[12.5px] font-medium text-[#b84821]">
+                      {m.id}
+                    </span>
+                    <span className="text-[13.5px] font-semibold text-[#1c1b18]">{m.label}</span>
+                    <span className="text-[14px] text-[#57534e]">{m.desc}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ (transitions.dev .t-acc) */}
+        <section id="faq" className="border-b border-[#e6e3dc] py-20 lg:py-24">
+          <div className="mx-auto max-w-[760px] px-6">
+            <p className="font-medium text-[11.5px] tracking-[0.08em] text-[#78716c] uppercase">FAQ</p>
+            <h2 className="mt-2 mb-8 font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em]">
+              Common questions
+            </h2>
+            <div className="divide-y divide-[#e6e3dc] border-y border-[#e6e3dc]">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="t-acc bm-faq-item" data-open={isOpen ? 'true' : 'false'}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-[15.5px] font-medium text-[#1c1b18]"
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown className="t-acc-chevron size-4 shrink-0 text-[#78716c]" aria-hidden="true" />
+                    </button>
+                    <div className="t-acc-panel">
+                      <div className="t-acc-panel-inner">
+                        <p className="pb-5 text-[14.5px] leading-[1.65] text-[#57534e]">{item.a}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="py-20 pb-28">
+          <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-8 px-6 md:flex-row md:items-center">
+            <div>
+              <h2 className="font-serif text-[34px] leading-[1.1] font-medium tracking-[-0.02em]">
+                Open a lecture and try it
+              </h2>
+              <p className="mt-2 text-[15px] text-[#57534e]">
+                Try it right in your browser or add the Benchmate extension to Chrome.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Magnetic strength={0.14}>
+                <Button asChild size="lg" className="h-12 rounded-full bg-[#1c1b18] px-6 text-[14px] font-medium text-[#faf9f6] hover:bg-[#33312b]">
+                  <a href={SANDBOX_URL} target="_blank" rel="noreferrer">
+                    <span>Test Simulation Here</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              </Magnetic>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => setInstallOpen(true)}
+                className="h-12 rounded-full border-[#d6d2c9] bg-white px-6 text-[14px] font-medium text-[#1c1b18] hover:bg-[#f3f1eb]"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                <span>Download Extension Here</span>
+              </Button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[#e6e3dc] pt-9 pb-24">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 text-[13px] text-[#78716c]">
+          <span className="font-serif text-[18px] font-medium text-[#1c1b18]">Benchmate</span>
+          <span>Built for Sarvam Year-End Hackathon 2026</span>
+          <div className="flex items-center gap-6">
+            <a href={SANDBOX_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">Simulation</a>
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">GitHub</a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Floating ScrollProgress pill from rareui.com */}
+      <ScrollProgress sections={SECTIONS} />
+
+      <Dialog open={installOpen} onOpenChange={setInstallOpen}>
+        <DialogContent className="rounded-2xl border-[#e6e3dc] bg-white sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-[24px] font-medium">Install Benchmate in Chrome</DialogTitle>
+            <DialogDescription className="text-[13.5px] text-[#57534e]">
+              Download the extension and add it to Chrome in two quick steps.
+            </DialogDescription>
+          </DialogHeader>
+          <ol className="list-decimal space-y-2.5 pl-5 text-[14px] leading-[1.55] text-[#44403c]">
+            <li>Download and unzip <code className="rounded bg-[#f3f1eb] px-1.5 py-0.5 text-[12.5px]">benchmate-extension.zip</code>.</li>
+            <li>Open <code className="rounded bg-[#f3f1eb] px-1.5 py-0.5 text-[12.5px]">chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.</li>
+          </ol>
+          <DialogFooter className="mt-2 gap-2 sm:justify-start">
+            <Button asChild className="rounded-full bg-[#1c1b18] px-5 text-[#faf9f6] hover:bg-[#33312b]">
+              <a href={EXTENSION_ZIP_URL} download="benchmate-extension.zip">
+                <Download className="size-4" aria-hidden="true" />
+                <span>Download ZIP</span>
+              </a>
+            </Button>
+            <Button asChild variant="outline" className="rounded-full border-[#d6d2c9] px-5">
+              <a href={SANDBOX_URL} target="_blank" rel="noreferrer">Or Test Online</a>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

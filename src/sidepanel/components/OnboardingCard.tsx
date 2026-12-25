@@ -205,7 +205,7 @@ export function OnboardingCard({
                   disabled={busy}
                   aria-invalid={error !== null}
                   aria-describedby="sp-onboarding-key-help"
-                  className="h-11 px-3.5 font-mono text-[13px] md:text-[13px]"
+                  className="h-11 px-3.5 text-[13px] md:text-[13px]"
                 />
                 <InputGroupAddon align="inline-end" className="pr-1.5">
                   <InputGroupButton

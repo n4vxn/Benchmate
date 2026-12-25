@@ -88,9 +88,7 @@
     "Newsreader Variable", "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia,
     "Times New Roman", serif;
   --font-serif: var(--font-display);
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
+  --font-mono: var(--font-sans);
 
   --text-2xs: 10px;
   --text-xs: 11px;

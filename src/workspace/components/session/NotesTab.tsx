@@ -19,7 +19,6 @@ import {
   Eye,
   Funnel,
   PencilSimple,
-  Sparkle,
   Translate,
   Trash,
   WarningCircle,
@@ -643,7 +642,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
                 )}
               </ActionSwapBlurIcon>
               <ActionSwapBlurText value={saveError ? 'error' : 'saved'}>
-                {saveError ? "Couldn't save locally" : 'Saved locally'}
+                {saveError ? "Couldn't save" : 'Saved'}
               </ActionSwapBlurText>
             </span>
             <Button
@@ -944,7 +943,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
             role="note"
             className="flex items-start gap-2 rounded-xl border-[var(--border-subtle)] bg-[var(--tile-butter)] px-3.5 py-3 text-[12px] leading-normal text-[var(--text-primary)] [&>svg]:size-4 [&>svg]:text-[var(--tile-icon)]"
           >
-            <Sparkle size={16} weight="duotone" className="size-4" aria-hidden="true" />
+            <Eye size={16} weight="duotone" className="size-4" aria-hidden="true" />
             <AlertTitle className="text-[12px] font-semibold text-[var(--text-primary)]">
               Preview
             </AlertTitle>
@@ -976,7 +975,7 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
                 spellCheck
                 rows={12}
                 disabled={savingEdit}
-                className="min-h-[260px] resize-y rounded-xl border-[var(--border-default)] bg-[var(--surface-subtle)] px-3.5 py-3 font-mono text-[12.5px] leading-[1.65] text-[var(--text-primary)] shadow-none placeholder:text-[var(--text-tertiary)] focus-visible:border-[var(--border-focus)] focus-visible:ring-[3px] focus-visible:ring-[rgb(28_27_24/0.07)]"
+                className="min-h-[260px] resize-y rounded-xl border-[var(--border-default)] bg-[var(--surface-subtle)] px-3.5 py-3 text-[12.5px] leading-[1.65] text-[var(--text-primary)] shadow-none placeholder:text-[var(--text-tertiary)] focus-visible:border-[var(--border-focus)] focus-visible:ring-[3px] focus-visible:ring-[rgb(28_27_24/0.07)]"
               />
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1077,14 +1076,14 @@ export function NotesTab({ bundle, focusNotesSignal, onReloadBundle, onAskInChat
                     variant="icon"
                     className="mb-1 size-11 rounded-[12px] bg-[var(--tile-butter)] text-[var(--tile-icon)] [&_svg:not([class*='size-'])]:size-5"
                   >
-                    <Sparkle weight="duotone" />
+                    <Copy weight="duotone" />
                   </EmptyMedia>
                   <EmptyTitle className="font-serif text-[19px] leading-snug font-medium tracking-[-0.01em] text-[var(--text-primary)]">
                     No generated note yet
                   </EmptyTitle>
                   <EmptyDescription className="max-w-[42ch] text-[13px] leading-[1.6] text-[var(--text-secondary)] [&_strong]:font-semibold [&_strong]:text-[var(--text-primary)]">
-                    Play a little audio, then pause for 2.5 seconds or press{' '}
-                    <strong>Generate Note Now</strong> from the side panel.
+                    Play the lecture and pause, or press <strong>Generate Note Now</strong> from
+                    the side panel.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>

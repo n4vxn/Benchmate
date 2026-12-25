@@ -110,7 +110,7 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
       setPodcastTitle(result.title);
       setPodcastScript(result.script);
       setShowScript(true);
-      setProviderLabel('Sarvam-105B + Bulbul v3');
+      setProviderLabel('Sarvam 105B · Bulbul v3');
       setPlaying(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate podcast recap.', {

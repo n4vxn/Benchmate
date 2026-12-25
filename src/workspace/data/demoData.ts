@@ -511,7 +511,7 @@ interface SlideSvgInput {
 /** Builds a self-contained dark-gradient lecture slide (no external assets). */
 function buildSlideSvg(input: SlideSvgInput): string {
   const font = "'Helvetica Neue', Helvetica, Arial, sans-serif";
-  const mono = "'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace";
+  const mono = "'Inter Variable', 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif";
   const titleLines = wrapText(input.title, 26, 2);
   const titleSvg = titleLines
     .map(

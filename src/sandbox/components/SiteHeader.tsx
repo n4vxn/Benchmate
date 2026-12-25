@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  AudioLines,
   Bell,
   Compass,
   LayoutDashboard,
@@ -106,8 +105,8 @@ export function SiteHeader({
           className={`tb-browser-tab${activeTab === 'workspace' ? ' is-active' : ''}`}
           onClick={onOpenDashboard}
         >
-          <span className="tb-tab-favicon tb-tab-favicon-bm" aria-hidden="true">
-            <AudioLines size={10} />
+          <span className="tb-tab-favicon tb-tab-favicon-bm font-serif text-[11px] font-medium" aria-hidden="true">
+            B
           </span>
           <span className="tb-tab-title">Benchmate Workspace</span>
         </button>
@@ -159,10 +158,10 @@ export function SiteHeader({
 
         <span
           className={`tb-live-chip${listening ? ' is-live' : ''}`}
-          title="Real Benchmate engine, MediaRecorder and IndexedDB running in this tab"
+          title="Benchmate live browser preview"
         >
           <span className="tb-live-dot" aria-hidden="true" />
-          {listening ? (liveLabel ?? 'LIVE') : 'Sandbox'}
+          {listening ? (liveLabel ?? 'LIVE') : 'Live'}
         </span>
 
         {/* Pinned Extensions toolbar */}
@@ -176,9 +175,6 @@ export function SiteHeader({
             title="Benchmate extension — open side panel"
             data-testid="extension-button"
           >
-            <span className="tb-ext-icon" aria-hidden="true">
-              <AudioLines size={15} />
-            </span>
             <span className="tb-ext-name">Benchmate</span>
             {listening ? <span className="tb-ext-badge">{liveLabel ?? 'LIVE'}</span> : null}
           </button>
@@ -212,13 +208,10 @@ export function SiteHeader({
               onClick={onTogglePanel}
               className="cursor-pointer gap-2.5 rounded-lg py-2 focus:bg-zinc-800 focus:text-white"
             >
-              <span className="inline-flex size-7 items-center justify-center rounded-lg bg-[#d95f33] text-white">
-                <AudioLines size={14} />
-              </span>
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[13px] font-medium">Benchmate</span>
                 <span className="text-[11px] text-zinc-400">
-                  {hasKey ? 'Sarvam API key ready' : 'Demo mode available'}
+                  {hasKey ? 'Ready to listen' : 'Ready to try'}
                 </span>
               </div>
             </DropdownMenuItem>
@@ -250,7 +243,7 @@ export function SiteHeader({
               onClick={onTogglePanel}
               className="cursor-pointer gap-2 rounded-lg text-[12.5px] focus:bg-zinc-800 focus:text-white"
             >
-              <AudioLines size={14} />
+              <Play size={14} />
               <span>{panelOpen ? 'Close Benchmate panel' : 'Open Benchmate panel'}</span>
             </DropdownMenuItem>
             <DropdownMenuItem

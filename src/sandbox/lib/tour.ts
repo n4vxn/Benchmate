@@ -47,7 +47,7 @@ export function startSandboxTour(): void {
         element: '[data-tour="workspace-tab"]',
         popover: {
           title: '4. Switch to Benchmate Workspace',
-          description: 'Open this tab anytime to read structured notes, practice quizzes, export Anki cards, explore the graph, or listen to an audio recap.',
+          description: 'Open this tab anytime to read structured notes, practice quizzes, generate Anki cards, explore the graph, or listen to an audio recap.',
           side: 'bottom',
           align: 'start',
         },
