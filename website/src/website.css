@@ -2,6 +2,7 @@
 @import "../../src/styles/transitions.css";
 @source "../src";
 @source "../index.html";
+@source "../../src/components";
 
 html {
   scroll-behavior: smooth;
