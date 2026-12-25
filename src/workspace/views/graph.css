@@ -1,0 +1,24 @@
+/*
+ * Global Graph view. Layout, cards, controls and the preview drawer are
+ * composed with shadcn/ui primitives and Tailwind utilities in GraphView.tsx.
+ * This file only keeps the canvas host from contributing baseline spacing and
+ * makes sure the canvas never causes horizontal page overflow.
+ */
+
+.graph-view {
+  min-width: 0;
+}
+
+.graph-canvas {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.graph-canvas canvas {
+  display: block;
+  max-width: 100%;
+}
+
+.graph-preview {
+  min-width: 0;
+}
