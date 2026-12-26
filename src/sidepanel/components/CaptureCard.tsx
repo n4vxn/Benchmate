@@ -4,7 +4,6 @@ import {
   ArrowSquareOut,
   ArrowUpRight,
   Camera,
-  CaretDown,
   Clock,
   Monitor,
   Play,
@@ -25,6 +24,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { formatTimestamp } from '../../shared/format';
 import { languageLabel } from '../../shared/settings';
 import type { EngineSnapshot } from '../../shared/types';
+import { getChunksForSession } from '../../storage/repository';
 import {
   getCardMode,
   getCardVideoInfo,
@@ -100,7 +100,7 @@ export function CaptureCard({
       ? formatTimestamp(rt.currentTime)
       : '0:00';
 
-  /* Rolling transcript accumulator so "Read more" expands smoothly to show all lines. */
+  /* Rolling transcript feed — hydrated from IndexedDB on resume, flowing smoothly as new lines arrive. */
   const sessionId = runtimeShown && rt ? rt.sessionId : null;
   const latestRaw =
     runtimeShown && rt && rt.captureAttached && typeof rt.latestTranscript === 'string'
@@ -113,18 +113,58 @@ export function CaptureCard({
   const detectedLanguage = detectedLanguageCode ? languageLabel(detectedLanguageCode) : '';
 
   const [lines, setLines] = useState<TranscriptLine[]>([]);
-  const [expanded, setExpanded] = useState(false);
   const nextIdRef = useRef(1);
   const lastSessionRef = useRef<string | null>(null);
   const lastTextRef = useRef('');
+  const feedRef = useRef<HTMLDivElement | null>(null);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
-    if (sessionId !== lastSessionRef.current) {
-      lastSessionRef.current = sessionId;
-      lastTextRef.current = '';
-      setLines([]);
-      setExpanded(false);
-    }
+    if (sessionId === lastSessionRef.current) return;
+    lastSessionRef.current = sessionId;
+    lastTextRef.current = '';
+    stickToBottomRef.current = true;
+    setLines([]);
+
+    if (!sessionId) return;
+    let alive = true;
+
+    void getChunksForSession(sessionId)
+      .then((chunks) => {
+        if (!alive || lastSessionRef.current !== sessionId) return;
+        const sorted = chunks
+          .slice()
+          .sort((a, b) => a.startTime - b.startTime || a.seq - b.seq);
+
+        const hydrated: TranscriptLine[] = [];
+        for (const chunk of sorted) {
+          const text = typeof chunk.transcriptText === 'string' ? chunk.transcriptText.trim() : '';
+          if (!text) continue;
+          if (hydrated.length > 0 && hydrated[hydrated.length - 1]?.text === text) continue;
+          const time = chunk.startTime > 0 ? formatTimestamp(chunk.startTime) : '';
+          hydrated.push({ id: nextIdRef.current++, time, text });
+        }
+
+        if (hydrated.length === 0) return;
+
+        setLines((liveLines) => {
+          const merged = [...hydrated];
+          for (const live of liveLines) {
+            if (merged.some((item) => item.text === live.text)) continue;
+            merged.push(live);
+          }
+          const last = merged[merged.length - 1];
+          if (last) lastTextRef.current = last.text;
+          return merged;
+        });
+      })
+      .catch(() => {
+        // Keep live lines even if reading cached chunks fails.
+      });
+
+    return () => {
+      alive = false;
+    };
   }, [sessionId]);
 
   useEffect(() => {
@@ -139,8 +179,22 @@ export function CaptureCard({
     });
   }, [latestRaw, rt]);
 
-  const latestLine = lines[lines.length - 1] ?? null;
-  const earlierLines = lines.slice(0, -1);
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    const el = feedRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: reduce ? 'auto' : 'smooth',
+    });
+  }, [lines.length, reduce]);
+
+  const handleFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  };
+
   const showTranscriptArea = attachedRuntime || lines.length > 0;
 
   /* Last error — never swallow real errors. */
@@ -215,7 +269,7 @@ export function CaptureCard({
         </Alert>
       ) : null}
 
-      {/* Live transcript — fills remaining space; "Read more" smoothly expands earlier lines */}
+      {/* Live flowing transcript — fills remaining space; earlier lines glide upward smoothly */}
       <AnimatePresence initial={false}>
         {showTranscriptArea ? (
           <motion.div
@@ -224,78 +278,76 @@ export function CaptureCard({
             animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
             transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
-            className="t-acc flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-[var(--border-subtle)] bg-card"
-            data-open={expanded ? 'true' : 'false'}
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card"
             data-tour="live-transcript"
           >
-            <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pt-3 pb-2">
               <span className="truncate text-[11.5px] font-medium text-muted-foreground">
                 Transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
               </span>
-              {lines.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((v) => !v)}
-                  aria-expanded={expanded}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium text-foreground transition-colors hover:bg-[var(--surface-hover)]"
-                >
-                  <span>{expanded ? 'Show less' : 'Read more'}</span>
-                  <CaretDown weight="bold" className="t-acc-chevron size-3" aria-hidden="true" />
-                </button>
+              {lines.length > 0 ? (
+                <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
+                  {lines.length}
+                </span>
               ) : null}
             </div>
 
-            {/* Expanded earlier transcript (unfurls above the latest line in chronological order) */}
-            <div className="t-acc-panel">
-              <div className="t-acc-panel-inner">
-                {earlierLines.length > 0 ? (
-                  <div className="max-h-56 space-y-2 overflow-y-auto px-3.5 pb-2.5">
-                    {earlierLines.map((line) => (
-                      <div
+            <div
+              ref={feedRef}
+              onScroll={handleFeedScroll}
+              className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pb-3"
+              style={{
+                maskImage:
+                  lines.length > 4
+                    ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                    : undefined,
+                WebkitMaskImage:
+                  lines.length > 4
+                    ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                    : undefined,
+              }}
+            >
+              {lines.length > 0 ? (
+                <div className="mt-auto flex flex-col gap-2.5 pt-2">
+                  {lines.map((line, index) => {
+                    const isLatest = index === lines.length - 1;
+                    return (
+                      <motion.div
                         key={line.id}
-                        className="flex gap-2.5 text-[12.5px] leading-[1.6] text-[var(--text-secondary)]"
+                        layout={reduce ? false : 'position'}
+                        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, filter: 'blur(2px)' }}
+                        animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+                        transition={{ duration: reduce ? 0.12 : 0.28, ease: EASE }}
+                        className={
+                          isLatest
+                            ? 'flex gap-2.5 text-[13px] leading-[1.6] text-foreground'
+                            : 'flex gap-2.5 text-[12.5px] leading-[1.55] text-[var(--text-secondary)] transition-colors duration-300'
+                        }
                       >
                         {line.time ? (
                           <span className="shrink-0 pt-0.5 text-[10.5px] font-medium text-muted-foreground tabular-nums">
                             {line.time}
                           </span>
                         ) : null}
-                        <span className="min-w-0 flex-1 break-words">{line.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Latest transcript line with smooth StreamingText reveal */}
-            <div className={earlierLines.length > 0 && expanded ? 'border-t border-[var(--border-subtle)] px-3.5 py-3' : 'px-3.5 pb-3'}>
-              {latestLine ? (
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={latestLine.id}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6, filter: 'blur(2px)' }}
-                    animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
-                    transition={{ duration: reduce ? 0.12 : 0.24, ease: EASE }}
-                    className="flex gap-2.5 text-[13px] leading-[1.6] text-foreground"
-                  >
-                    {latestLine.time ? (
-                      <span className="shrink-0 pt-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-                        {latestLine.time}
-                      </span>
-                    ) : null}
-                    <StreamingText
-                      text={latestLine.text}
-                      active={isListening}
-                      className="min-w-0 flex-1 gap-0 [&_p]:text-[13px] [&_p]:leading-[1.6] [&_p]:break-words"
-                    />
-                  </motion.div>
-                </AnimatePresence>
+                        {isLatest && isListening ? (
+                          <StreamingText
+                            text={line.text}
+                            active
+                            className="min-w-0 flex-1 gap-0 [&_p]:text-[13px] [&_p]:leading-[1.6] [&_p]:break-words"
+                          />
+                        ) : (
+                          <span className="min-w-0 flex-1 break-words">{line.text}</span>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                </div>
               ) : (
-                <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
-                  Listening for speech…
-                </TextShimmer>
+                <div className="mt-auto pb-0.5">
+                  <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
+                    Listening for speech…
+                  </TextShimmer>
+                </div>
               )}
             </div>
           </motion.div>
