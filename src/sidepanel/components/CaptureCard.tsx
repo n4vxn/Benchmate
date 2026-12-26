@@ -226,6 +226,7 @@ export function CaptureCard({
             transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
             className="t-acc flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-[var(--border-subtle)] bg-card"
             data-open={expanded ? 'true' : 'false'}
+            data-tour="live-transcript"
           >
             <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
               <span className="truncate text-[11.5px] font-medium text-muted-foreground">
@@ -358,6 +359,7 @@ export function CaptureCard({
             onClick={onPrimary}
             disabled={primaryDisabled}
             aria-busy={primaryBusy !== null}
+            data-tour="capture-primary-btn"
             title={blockedReason || primaryLabel}
           >
             <IconSwap

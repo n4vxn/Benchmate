@@ -357,6 +357,23 @@ export function WorkspaceApp() {
     [activeSessionId],
   );
 
+  const handleStopLiveCapture = useCallback(async () => {
+    const tabId = engineSnapshot?.runtime.activeTabId;
+    if (tabId === null || tabId === undefined) return;
+    try {
+      const response = await sendBackgroundCommand<void>({
+        target: 'background',
+        type: 'STOP_LISTENING',
+        tabId,
+      });
+      if (!response.ok) {
+        toast.error(response.message || 'Could not stop the live recording.');
+      }
+    } catch (error) {
+      toast.error(errorMessage(error) || 'Could not stop the live recording.');
+    }
+  }, [engineSnapshot?.runtime.activeTabId]);
+
   const handleRenameSession = useCallback(
     async (title: string): Promise<boolean> => {
       if (!activeSessionId) return false;
@@ -555,6 +572,7 @@ export function WorkspaceApp() {
           sessionLayout={sessionLayout}
           onChangeLayout={handleChangeLayout}
           engineSnapshot={engineSnapshot}
+          onStopCapture={handleStopLiveCapture}
           recentUpdates={recentUpdates}
         />
         <div

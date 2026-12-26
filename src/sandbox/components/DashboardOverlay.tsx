@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
-import { ArrowLeft, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 
 interface DashboardOverlayProps {
   children: ReactNode;
@@ -21,14 +21,15 @@ function DashboardFallback() {
  * review and settings). The workspace router owns window.location.hash while
  * this overlay is open; leaving unmounts WorkspaceApp and clears the hash.
  */
-export function DashboardOverlay({ children, onExit }: DashboardOverlayProps) {
+export function DashboardOverlay({ children }: DashboardOverlayProps) {
   return (
-    <div className="tb-dash" role="dialog" aria-modal="true" aria-label="Ambient Notes workspace" data-testid="dashboard-overlay">
+    <div
+      className="tb-dash"
+      role="region"
+      aria-label="Benchmate workspace"
+      data-testid="dashboard-overlay"
+    >
       <Suspense fallback={<DashboardFallback />}>{children}</Suspense>
-      <button type="button" className="tb-dash-back" onClick={onExit} data-testid="dashboard-back" title="Close the workspace and go back to TubeLab">
-        <ArrowLeft size={15} aria-hidden="true" />
-        <span>Back to TubeLab</span>
-      </button>
     </div>
   );
 }

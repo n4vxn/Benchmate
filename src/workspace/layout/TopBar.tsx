@@ -94,6 +94,7 @@ export interface TopBarProps {
   sessionLayout: SessionLayout;
   onChangeLayout: (layout: SessionLayout) => void;
   engineSnapshot: EngineSnapshot | null;
+  onStopCapture?: () => Promise<void> | void;
   recentUpdates?: readonly RecentUpdateEntry[];
 }
 
@@ -139,9 +140,11 @@ export function TopBar({
   sessionLayout,
   onChangeLayout,
   engineSnapshot,
+  onStopCapture,
   recentUpdates = [],
 }: TopBarProps) {
   const [exporting, setExporting] = useState(false);
+  const [stoppingLive, setStoppingLive] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -233,7 +236,16 @@ export function TopBar({
   };
 
   const runtime = engineSnapshot?.runtime ?? null;
-  const liveLabel = runtime && runtime.captureAttached ? LIVE_LABELS[runtime.state] : undefined;
+  const liveLabel =
+    runtime && (runtime.captureAttached || runtime.state === 'GENERATING')
+      ? LIVE_LABELS[runtime.state]
+      : undefined;
+  const canStopLive =
+    Boolean(onStopCapture) &&
+    runtime !== null &&
+    runtime.captureAttached &&
+    runtime.activeTabId !== null &&
+    runtime.state !== 'GENERATING';
   const liveTitle =
     runtime && liveLabel
       ? `Live session — ${liveLabel}${runtime.sessionId ? ` · ${runtime.sessionId}` : ''}${
@@ -459,6 +471,24 @@ export function TopBar({
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {canStopLive && onStopCapture ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={stoppingLive}
+                          onClick={async () => {
+                            setStoppingLive(true);
+                            try {
+                              await onStopCapture();
+                            } finally {
+                              setStoppingLive(false);
+                            }
+                          }}
+                          className="h-8 flex-1 rounded-full bg-[#d95f33] px-3 text-[12px] font-medium text-white hover:bg-[#c25027] disabled:opacity-60"
+                        >
+                          {stoppingLive ? 'Stopping…' : 'Stop & Save'}
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
                         size="sm"
@@ -466,21 +496,14 @@ export function TopBar({
                           setIslandOpen(false);
                           onNavigate(runtime.sessionId ? sessionHash(runtime.sessionId) : '#/library');
                         }}
-                        className="h-8 flex-1 rounded-full bg-white px-3 text-[12px] font-medium text-[var(--action-primary)] hover:bg-white/90"
+                        className={cn(
+                          'h-8 rounded-full px-3 text-[12px] font-medium',
+                          canStopLive
+                            ? 'bg-white/15 text-white hover:bg-white/25'
+                            : 'flex-1 bg-white text-[var(--action-primary)] hover:bg-white/90',
+                        )}
                       >
                         {runtime.sessionId ? 'Open session' : 'Go to Home'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setIslandOpen(false);
-                          onNavigate('#/library');
-                        }}
-                        className="h-8 rounded-full px-3 text-[12px] font-medium text-white/80 hover:bg-white/10 hover:text-white"
-                      >
-                        Library
                       </Button>
                     </div>
                   </DynamicIslandView>

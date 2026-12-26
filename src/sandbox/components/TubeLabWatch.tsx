@@ -94,7 +94,7 @@ export function TubeLabWatch({ video, videos, onWatch, onHome, onPlaybackChange 
           </div>
           <div className="tb-player-caption">
             <span className="tb-player-live-dot" aria-hidden="true" />
-            Now playing on TubeLab — press play, then open the Ambient Notes extension in the top-right.
+            Press play, then click Benchmate in the toolbar to open the side panel.
           </div>
         </div>
 
@@ -163,7 +163,7 @@ export function TubeLabWatch({ video, videos, onWatch, onHome, onPlaybackChange 
       </div>
 
       <aside className="tb-related" aria-label="More short lessons">
-        <h2 className="tb-related-title">Up next on TubeLab</h2>
+        <h2 className="tb-related-title">Up next</h2>
         <div className="tb-related-list">
           {others.map((item) => (
             <button key={item.id} type="button" className="tb-rel" onClick={() => onWatch(item.id)}>

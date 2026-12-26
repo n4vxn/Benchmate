@@ -473,15 +473,10 @@ export function useSidepanel(): SidepanelController {
         return;
       }
       if (isEngineSnapshot(result.data)) applySnapshotWithTicket(result.data, ticket);
-      if (result.data.runtime.state === 'ARMED') {
-        toast.info('Ready on this tab. Press play on the video to start catching audio.', {
-          id: 'sp-info|Ready on this tab. Press play on the video to start catching audio.',
-          duration: 5200,
-        });
-      } else {
-        toast.success('Listening on this tab. Audio and frames are captured in the background.', {
-          id: 'sp-success|Listening on this tab. Audio and frames are captured in the background.',
-          duration: 5200,
+      if (result.data.runtime.state !== 'ARMED') {
+        toast.success('Listening on this tab.', {
+          id: 'sp-success|Listening on this tab.',
+          duration: 2800,
         });
       }
       scheduleLibraryRefresh(400);

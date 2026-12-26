@@ -15,7 +15,7 @@ import {
 } from './shim/bridge';
 import { resumeCaptureContext } from './shim/capture-graph';
 import { loadSandboxVideos, type SandboxVideo } from './videos';
-import { startSandboxTour } from './lib/tour';
+import { SandboxTourGuide, type SandboxTourStep } from './components/SandboxTourGuide';
 
 /**
  * The real workspace dashboard is loaded lazily: its hash router attaches a
@@ -353,8 +353,54 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
 
   const engineState = engineSnapshot?.runtime.state ?? null;
   const captureAttached = engineSnapshot?.runtime.captureAttached === true;
+  const isListening = captureAttached && engineState !== 'IDLE' && engineState !== 'SAVED';
   const liveLabel = captureAttached ? badgeLabel(engineState) : null;
   const drawerOpen = panelOpen && !dashboardOpen;
+
+  /* ---------------------- Action-driven guided tour ----------------------- */
+
+  const [tourActive, setTourActive] = useState<boolean>(initialWorkspaceHash === null);
+  const [hasStartedCapture, setHasStartedCapture] = useState(false);
+  const [readyToStop, setReadyToStop] = useState(false);
+
+  const chunkCount = engineSnapshot?.runtime.chunkCount ?? 0;
+
+  useEffect(() => {
+    if (isListening) {
+      setHasStartedCapture(true);
+    }
+  }, [isListening]);
+
+  // After ~20s of listening (or 4+ transcript clips), nudge the user to Stop & Save.
+  useEffect(() => {
+    if (!isListening) return;
+    if (chunkCount >= 4) {
+      setReadyToStop(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setReadyToStop(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [isListening, chunkCount]);
+
+  const desiredTourStep: SandboxTourStep | null = useMemo(() => {
+    if (dashboardOpen) return null;
+    if (route.view === 'home') return 0;
+    if (!panelOpen) return 1;
+    if (!isListening && hasStartedCapture) return 5;
+    if (!isListening) return 2;
+    if (!readyToStop) return 3;
+    return 4;
+  }, [dashboardOpen, route.view, panelOpen, isListening, hasStartedCapture, readyToStop]);
+
+  const handleStartTour = useCallback(() => {
+    setTourActive(true);
+  }, []);
+
+  useEffect(() => {
+    if (tourActive && desiredTourStep === null) {
+      setTourActive(false);
+    }
+  }, [tourActive, desiredTourStep]);
 
   return (
     <div className={`tb-shell${drawerOpen ? ' has-panel' : ''}${dashboardOpen ? ' has-dashboard' : ''}`}>
@@ -372,7 +418,7 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
         url={tabUrl}
         panelOpen={drawerOpen}
         hintVisible={!hasOpenedPanel && !dashboardOpen}
-        listening={captureAttached && engineState !== 'IDLE' && engineState !== 'SAVED'}
+        listening={isListening}
         liveLabel={liveLabel}
         hasKey={hasApiKey}
         query={query}
@@ -384,7 +430,11 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
           if (dashboardOpen) exitDashboard();
           goHome();
         }}
-        onStartTour={startSandboxTour}
+        onBack={() => {
+          if (dashboardOpen) exitDashboard();
+          else goHome();
+        }}
+        onStartTour={handleStartTour}
       />
 
       {activeVideo ? (
@@ -417,6 +467,11 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
       </footer>
 
       <SidePanelDrawer open={drawerOpen} mounted={panelMounted} onClose={closePanel} />
+
+      <SandboxTourGuide
+        step={tourActive ? desiredTourStep : null}
+        onDismiss={() => setTourActive(false)}
+      />
 
       {dashboardOpen ? (
         <DashboardOverlay onExit={exitDashboard}>

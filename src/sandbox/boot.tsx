@@ -19,7 +19,7 @@ async function mountRuntimeAndSandbox(root: Root): Promise<void> {
   root.render(
     <TooltipProvider>
       <SandboxRoot runtimeError={runtimeError} />
-      <Toaster position="bottom-center" />
+      <Toaster position="top-center" closeButton duration={3500} />
     </TooltipProvider>,
   );
 }

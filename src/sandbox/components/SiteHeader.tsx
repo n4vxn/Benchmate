@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
+  ChevronDown,
   Compass,
   LayoutDashboard,
   Lock,
@@ -14,7 +15,6 @@ import {
   RotateCw,
   Search,
   Star,
-  Video,
   X,
 } from 'lucide-react';
 import {
@@ -43,6 +43,7 @@ interface SiteHeaderProps {
   onTogglePanel: () => void;
   onOpenDashboard: () => void;
   onHome: () => void;
+  onBack?: () => void;
   onStartTour?: () => void;
 }
 
@@ -64,12 +65,16 @@ export function SiteHeader({
   onTogglePanel,
   onOpenDashboard,
   onHome,
+  onBack,
   onStartTour,
 }: SiteHeaderProps) {
-  const displayUrl =
+  const rawUrl =
     activeTab === 'workspace'
       ? 'benchmate://workspace'
       : url.replace(/^https?:\/\//, '');
+  const slashIdx = rawUrl.indexOf('/');
+  const urlHost = slashIdx >= 0 ? rawUrl.slice(0, slashIdx) : rawUrl;
+  const urlPath = slashIdx >= 0 ? rawUrl.slice(slashIdx) : '';
 
   return (
     <header className="tb-top">
@@ -80,6 +85,10 @@ export function SiteHeader({
           <span />
           <span />
         </div>
+
+        <span className="tb-tab-search-chev" aria-hidden="true">
+          <ChevronDown size={14} />
+        </span>
 
         <button
           type="button"
@@ -139,7 +148,7 @@ export function SiteHeader({
       {/* 2. Chrome toolbar / omnibox */}
       <div className="tb-browserbar">
         <div className="tb-navbtns" aria-hidden="true">
-          <button type="button" className="tb-icon-btn" onClick={onHome} title="Back">
+          <button type="button" className="tb-icon-btn" onClick={onBack ?? onHome} title="Back">
             <ArrowLeft size={15} />
           </button>
           <button type="button" className="tb-icon-btn" disabled title="Forward">
@@ -152,17 +161,12 @@ export function SiteHeader({
 
         <div className="tb-address" title="Simulated Chrome address bar">
           <Lock size={12} className="tb-address-lock" aria-hidden="true" />
-          <span className="tb-address-url">{displayUrl}</span>
-          <Star size={13} className="tb-address-star" aria-hidden="true" />
+          <span className="tb-address-url">
+            <span className="tb-address-host">{urlHost}</span>
+            {urlPath ? <span className="tb-address-path">{urlPath}</span> : null}
+          </span>
+          <Star size={14} className="tb-address-star" aria-hidden="true" />
         </div>
-
-        <span
-          className={`tb-live-chip${listening ? ' is-live' : ''}`}
-          title="Benchmate live browser preview"
-        >
-          <span className="tb-live-dot" aria-hidden="true" />
-          {listening ? (liveLabel ?? 'LIVE') : 'Live'}
-        </span>
 
         {/* Pinned Extensions toolbar */}
         <div className="tb-ext-wrap">
@@ -179,7 +183,7 @@ export function SiteHeader({
             {listening ? <span className="tb-ext-badge">{liveLabel ?? 'LIVE'}</span> : null}
           </button>
 
-          {hintVisible ? (
+          {hintVisible && false ? (
             <span className="tb-ext-tip" role="status">
               Click to open Benchmate
             </span>
@@ -225,6 +229,12 @@ export function SiteHeader({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <span className="tb-toolbar-divider" aria-hidden="true" />
+
+        <button type="button" className="tb-chrome-avatar" onClick={onOpenDashboard} title="Benchmate Workspace">
+          N
+        </button>
 
         {/* Three-dots Chrome menu */}
         <DropdownMenu>
@@ -308,15 +318,16 @@ export function SiteHeader({
           </form>
 
           <div className="tb-yt-right">
-            <button type="button" className="tb-create-btn" onClick={onOpenDashboard} title="Open Benchmate Workspace">
-              <Video size={15} />
-              <span>Workspace</span>
+            <button type="button" className="tb-create-btn" onClick={onOpenDashboard} title="Create or open Benchmate Workspace">
+              <Plus size={17} strokeWidth={1.8} />
+              <span>Create</span>
             </button>
-            <button type="button" className="tb-icon-btn" aria-label="Notifications" title="Notifications">
-              <Bell size={18} />
+            <button type="button" className="tb-icon-btn tb-bell-btn" aria-label="Notifications" title="Notifications">
+              <Bell size={19} strokeWidth={1.7} />
+              <span className="tb-bell-badge" aria-hidden="true">7</span>
             </button>
             <button type="button" className="tb-avatar" onClick={onTogglePanel} title="Open Benchmate">
-              B
+              N
             </button>
           </div>
         </div>
