@@ -377,7 +377,7 @@ export class Engine {
   private lastTickPersistAt = 0;
   private lastOffscreenSyncErrorAt = 0;
 
-  private generationChain: Promise<void> = Promise.resolve();
+  private readonly sessionGenerationChains = new Map<string, Promise<void>>();
   private generationSeq = 0;
   /** taskId -> session + snapshot chunk count for generations that have not finished saving yet. */
   private readonly inFlightGenerations = new Map<number, { sessionId: string; chunkCount: number }>();
@@ -1080,11 +1080,18 @@ export class Engine {
       `${chunks.length} chunk${chunks.length === 1 ? '' : 's'} · ${formatTimestamp(session.totalBufferedSeconds)} buffered · ${targetNameForLog(task.video)}`,
     );
 
-    const run = this.generationChain.then(() => this.executeGeneration(task));
-    this.generationChain = run.then(
+    const previousChain = this.sessionGenerationChains.get(sessionId) ?? Promise.resolve();
+    const run = previousChain.then(() => this.executeGeneration(task));
+    const settled = run.then(
       () => undefined,
       () => undefined,
     );
+    this.sessionGenerationChains.set(sessionId, settled);
+    void settled.then(() => {
+      if (this.sessionGenerationChains.get(sessionId) === settled) {
+        this.sessionGenerationChains.delete(sessionId);
+      }
+    });
     void run.then(
       (outcome) => {
         void this.queue
@@ -1103,6 +1110,10 @@ export class Engine {
   /** Runs on the generation chain, outside the state queue, so playback can continue. */
   private async executeGeneration(task: GenerationTask): Promise<GenerationOutcome> {
     const adapters = this.adapters;
+    // Start independent playlist lookup immediately alongside transcription.
+    const playlistPromise =
+      task.playlistId !== null ? getPlaylist(task.playlistId).catch(() => null) : Promise.resolve(null);
+
     // Chunk-level transcripts are cached in IndexedDB. Rolling transcription
     // (when live append is on) usually filled them while the video played; this
     // call waits for any in-flight rolling work, then transcribes missing chunks
@@ -1151,10 +1162,7 @@ export class Engine {
 
     const draft = await adapters.synthesizer.synthesize({
       metadata: task.video,
-      playlist:
-        task.playlistId !== null
-          ? await getPlaylist(task.playlistId).catch(() => null)
-          : null,
+      playlist: await playlistPromise,
       session: synthSession,
       transcript: transcription.segments,
       decisions: filterResult.decisions,
@@ -2584,10 +2592,11 @@ export class Engine {
     if (!sessionId) return;
 
     await this.stopRecorderForFlush();
-    await this.refreshRuntimeStats(sessionId);
-    await markSessionPaused(sessionId).catch(() => undefined);
-
-    const latest = await getLatestNote(sessionId).catch(() => null);
+    const [, , latest] = await Promise.all([
+      this.refreshRuntimeStats(sessionId),
+      markSessionPaused(sessionId).catch(() => undefined),
+      getLatestNote(sessionId).catch(() => null),
+    ]);
     r.dirtyChunks = r.chunkCount > 0 && (latest === null || r.chunkCount > latest.chunkCount);
     if (!this.hasInFlightGeneration(sessionId) && (r.dirtyChunks || r.noteCount === 0)) {
       const result = await this.triggerFlush('switch', { force: false });
