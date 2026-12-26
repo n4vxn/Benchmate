@@ -40,12 +40,13 @@ Students and self-learners who watch lectures in Indian languages constantly hav
 
 ## Sarvam AI stack
 
-Six Sarvam AI models power the core pipeline:
+Seven Sarvam AI models power the core pipeline:
 
 | Sarvam Model | Role in Benchmate |
 | --- | --- |
 | **Saaras v4** | Live lecture transcription (including code-mixed speech) and voice questions in chat |
 | **Sarvam Prism** | Filters out filler and ads so only useful moments reach the notes |
+| **Document AI** | Extracts slide and whiteboard text from captured video frames into your notes |
 | **Sarvam 105B** | Writes structured notes, extracts concepts, generates quizzes and Anki cards, answers chat questions, and scripts the 2-voice podcast recap |
 | **Mayura / Sarvam Translate** | Translates notes across all 22 Indian languages and English |
 | **EmbeddingGemma 2** | Creates multilingual semantic embeddings (100+ languages) for lecture chat and cross-lecture search |
@@ -70,7 +71,7 @@ Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, 
 
 - **Track:** Learn a New Skill (Resolution 04)
 - **Live:** [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)
-- **Sarvam models used:** Saaras v4, Sarvam Prism, Sarvam 105B, Mayura / Sarvam Translate, EmbeddingGemma 2, and Bulbul v3
+- **Sarvam models used:** Saaras v4, Sarvam Prism, Document AI, Sarvam 105B, Mayura / Sarvam Translate, EmbeddingGemma 2, and Bulbul v3
 - **Day 1 (Dec 25, 2026):**
   - Connected all 6 Sarvam models live with real error handling
   - Fixed live Hindi and code-mixed transcription, structured Markdown notes, and 2-voice podcast generation

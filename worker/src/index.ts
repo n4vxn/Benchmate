@@ -19,7 +19,18 @@ const ALLOWED_POST_PATHS = new Set<string>([
   '/translate',
   '/v2/embeddings',
   '/text-to-speech',
+  '/doc-ai/v1/job/extract',
 ]);
+
+const ALLOWED_GET_PATTERNS: RegExp[] = [
+  /^\/doc-ai\/v1\/job\/[A-Za-z0-9._-]+\/(status|results)$/,
+];
+
+function isAllowedRoute(method: string, pathname: string): boolean {
+  if (method === 'POST') return ALLOWED_POST_PATHS.has(pathname);
+  if (method === 'GET') return ALLOWED_GET_PATTERNS.some((pattern) => pattern.test(pathname));
+  return false;
+}
 
 const BEARER_AUTH_PATHS = new Set<string>([
   '/v2/chat/completions',
@@ -59,7 +70,7 @@ export default {
       );
     }
 
-    if (request.method !== 'POST' || !ALLOWED_POST_PATHS.has(url.pathname)) {
+    if (!isAllowedRoute(request.method, url.pathname)) {
       return new Response(
         JSON.stringify({ error: `Route not allowed: ${request.method} ${url.pathname}` }),
         { status: 404, headers: { ...headers, 'Content-Type': 'application/json' } },
@@ -89,9 +100,9 @@ export default {
 
     try {
       const upstreamRes = await fetch(upstreamUrl, {
-        method: 'POST',
+        method: request.method,
         headers: upstreamHeaders,
-        body: request.body,
+        body: request.method === 'GET' ? undefined : request.body,
       });
 
       const resHeaders = new Headers(upstreamRes.headers);

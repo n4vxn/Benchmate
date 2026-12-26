@@ -1130,9 +1130,20 @@ export class Engine {
       metadata: task.video,
     });
 
-    // Frames are kept purely as timestamped visual snapshots (no OCR / Doc AI call).
+    // Extract text from captured slides/whiteboards via Sarvam Document AI.
     const frames = await this.selectFramesForGeneration(task, filterResult);
-    const visionResults: VisionResult[] = [];
+    let visionResults: VisionResult[] = [];
+    if (frames.length > 0) {
+      try {
+        visionResults = await adapters.vision.analyzeFrames({
+          frames,
+          metadata: task.video,
+        });
+      } catch (error) {
+        this.addLog('adapters', 'warn', 'Document AI slide OCR skipped', errorMessage(error));
+        visionResults = [];
+      }
+    }
 
     // Target language for the note; source language comes from the transcript
     // (falling back to the session's detected language, then English).
