@@ -17,9 +17,18 @@ html,
 body {
   height: auto;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   overflow-y: auto;
   background: var(--bg-app);
+}
+
+/* Override workspace.css's `body { overflow: hidden; height: 100% }` inside the sandbox. */
+html:has(#sandbox-root),
+body:has(#sandbox-root) {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
 }
 
 body {
@@ -1079,14 +1088,13 @@ body {
 }
 
 .tb-watch-title {
-  margin: 4px 0 0;
-  font-family: var(--font-display);
-  font-size: clamp(24px, 2.6vw, 34px);
-  font-weight: 500;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  text-wrap: balance;
+  margin: 12px 0 6px;
+  font-family: "Roboto", Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #f1f1f1;
 }
 
 .tb-watch-meta {
@@ -1164,11 +1172,11 @@ body {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
+  font-family: "Roboto", Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f1f1f1;
 }
 
 .tb-steps-title svg {
@@ -1271,10 +1279,11 @@ body {
 
 .tb-related-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-family: "Roboto", Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f1f1f1;
 }
 
 .tb-related-list {
@@ -1479,13 +1488,19 @@ body {
 /* Workspace dashboard overlay                                                */
 /* -------------------------------------------------------------------------- */
 
+.tb-shell.has-dashboard .tb-yt-layout,
+.tb-shell.has-dashboard .tb-watch,
+.tb-shell.has-dashboard .tb-footer {
+  display: none;
+}
+
 .tb-dash {
   position: fixed;
-  top: 88px;
+  top: var(--tb-top-h, 89px);
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(100vh - 88px);
+  height: calc(100vh - var(--tb-top-h, 89px));
   z-index: 60;
   overflow: hidden;
   background: var(--bg-app);
@@ -2723,8 +2738,435 @@ body {
   color: #d4d4d8;
 }
 
+/* Lock all YouTube surfaces strictly to Roboto (matching real YouTube) */
+.tb-sitebar,
+.tb-sitebar *,
+.tb-yt-layout,
+.tb-yt-layout *,
+.tb-watch,
+.tb-watch * {
+  font-family: "Roboto", Arial, sans-serif;
+}
+
 .tb-watch-title {
+  font-family: "Roboto", Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   color: #f1f1f1;
+}
+
+/* Authentic YouTube Watch layout */
+.tb-watch-yt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 24px;
+  max-width: 1480px;
+  padding: 18px 24px 48px;
+}
+
+@media (max-width: 1080px) {
+  .tb-watch-yt {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tb-watch-yt .tb-player-card {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+}
+
+.tb-yt-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.tb-yt-channel-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tb-yt-watch-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tb-sub-btn {
+  height: 36px;
+  margin-left: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f1f1;
+  color: #0f0f0f;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tb-sub-btn:hover {
+  background: #d9d9d9;
+}
+
+.tb-sub-btn.is-subscribed {
+  background: #272727;
+  color: #f1f1f1;
+}
+
+.tb-yt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tb-like-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  border-radius: 999px;
+  background: #272727;
+  overflow: hidden;
+}
+
+.tb-like-btn,
+.tb-dislike-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: #f1f1f1;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tb-like-btn:hover,
+.tb-dislike-btn:hover {
+  background: #3f3f3f;
+}
+
+.tb-like-btn.is-active {
+  color: #3ea6ff;
+}
+
+.tb-like-sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tb-yt-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #272727;
+  color: #f1f1f1;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tb-yt-pill-btn:hover,
+.tb-yt-circle-btn:hover {
+  background: #3f3f3f;
+}
+
+.tb-yt-circle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: #272727;
+  color: #f1f1f1;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .tb-yt-pill-hide-sm {
+    display: none;
+  }
+}
+
+.tb-watch-yt .tb-watch-desc {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #272727;
+  color: #f1f1f1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tb-desc-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: #f1f1f1;
+}
+
+.tb-desc-body {
+  margin: 0;
+  color: #e4e4e7;
+}
+
+.tb-desc-credit {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: #aaa;
+}
+
+.tb-desc-credit a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+.tb-rel-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tb-rel-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.tb-rel-chips .tb-chip {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #272727;
+  color: #f1f1f1;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tb-rel-chips .tb-chip:hover {
+  background: #3f3f3f;
+}
+
+.tb-rel-chips .tb-chip.is-active {
+  background: #f1f1f1;
+  color: #0f0f0f;
+}
+
+.tb-watch-yt .tb-rel {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) 20px;
+  align-items: start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.tb-watch-yt .tb-rel:hover {
+  background: transparent;
+}
+
+.tb-watch-yt .tb-rel-thumb {
+  width: 168px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+}
+
+.tb-watch-yt .tb-rel-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #f1f1f1;
+}
+
+.tb-watch-yt .tb-rel-ch,
+.tb-watch-yt .tb-rel-meta {
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.4;
+}
+
+.tb-rel-more {
+  display: inline-flex;
+  justify-content: center;
+  color: #f1f1f1;
+  opacity: 0.7;
+  padding-top: 2px;
+}
+
+/* ========================================================================== */
+/* Custom YouTube-style video player controls                                 */
+/* ========================================================================== */
+
+.tb-yt-player .tb-player-wrap {
+  position: relative;
+  background: #000;
+}
+
+.tb-yt-player .tb-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+
+.tb-yt-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 14px 8px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.tb-yt-player.show-controls .tb-yt-controls,
+.tb-yt-player:not(.is-playing) .tb-yt-controls,
+.tb-yt-player:focus-within .tb-yt-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tb-yt-scrub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 16px;
+  margin-bottom: 2px;
+  cursor: pointer;
+}
+
+.tb-yt-scrub-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  transition: height 120ms ease;
+}
+
+.tb-yt-scrub:hover .tb-yt-scrub-track {
+  height: 5px;
+}
+
+.tb-yt-scrub-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #ff0033;
+}
+
+.tb-yt-scrub-thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ff0033;
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 120ms ease;
+}
+
+.tb-yt-scrub:hover .tb-yt-scrub-thumb,
+.tb-yt-player:not(.is-playing) .tb-yt-scrub-thumb {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.tb-yt-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-yt-ctrl-left,
+.tb-yt-ctrl-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tb-yt-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.tb-yt-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tb-yt-vol-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tb-yt-vol-slider {
+  width: 56px;
+  height: 3px;
+  accent-color: #fff;
+  cursor: pointer;
+}
+
+.tb-yt-time {
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f1f1f1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tb-watch-meta {

@@ -402,8 +402,32 @@ export function SandboxRoot({ runtimeError = null }: SandboxRootProps) {
     }
   }, [tourActive, desiredTourStep]);
 
+  const shellRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const header = shell.querySelector<HTMLElement>('.tb-top');
+    if (!header) return;
+    const updateHeight = () => {
+      const h = Math.round(header.getBoundingClientRect().height);
+      if (h > 0) shell.style.setProperty('--tb-top-h', `${h}px`);
+    };
+    updateHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeight) : null;
+    ro?.observe(header);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, [dashboardOpen, route.view]);
+
   return (
-    <div className={`tb-shell${drawerOpen ? ' has-panel' : ''}${dashboardOpen ? ' has-dashboard' : ''}`}>
+    <div
+      ref={shellRef}
+      className={`tb-shell${drawerOpen ? ' has-panel' : ''}${dashboardOpen ? ' has-dashboard' : ''}`}
+    >
       {runtimeError ? (
         <div className="tb-error-banner" role="alert">
           <CircleAlert size={16} aria-hidden="true" />
