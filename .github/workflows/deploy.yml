@@ -54,8 +54,7 @@ jobs:
           STAGE="cf-deploy"
           rm -rf "$STAGE" && mkdir -p "$STAGE"
           cp -R dist/. "$STAGE/"
-          cp -R website/dist/assets/. "$STAGE/assets/"
-          cp website/dist/index.html "$STAGE/index.html"
+          cp -R website/dist/. "$STAGE/"
           (cd dist && zip -qr "../$STAGE/benchmate-extension.zip" . \
             -x "sandbox/*" "sandbox.html" "assets/sandbox-*.js" "assets/sandbox-*.css" "assets/boot-*.js" "assets/boot-*.css")
 

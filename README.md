@@ -1,28 +1,46 @@
-# Benchmate
+<p align="center">
+  <img src="public/icons/benchmate-logo.png" alt="Benchmate logo" width="88" height="88" />
+</p>
 
-Submission for the **Sarvam Year-End Hackathon 2026** | Track: **Learn a New Skill (Resolution 04)** | [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)
+<h1 align="center">Benchmate</h1>
 
-**Benchmate** is a Chrome extension that listens along while you watch videos or listen to lectures in your browser. It turns what you hear into live transcripts, structured notes, quizzes, Anki cards, and spoken recaps across English and all 22 scheduled Indian languages.
+<p align="center">Watch any lecture. Keep what clicks.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Sarvam-Year--End%20Hackathon-0F766E?style=flat-square" alt="Sarvam Year-End Hackathon" />
+  <img src="https://img.shields.io/badge/Track-Learn%20a%20New%20Skill-D97706?style=flat-square" alt="Track: Learn a New Skill" />
+  <a href="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml"><img src="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml/badge.svg?style=flat-square" alt="Deploy status" /></a>
+  <img src="https://img.shields.io/badge/Indian%20languages-22-16A34A?style=flat-square" alt="22 Indian languages" />
+  <img src="https://img.shields.io/badge/Chrome-MV3-3B82F6?style=flat-square" alt="Chrome MV3" />
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square" alt="TypeScript" />
+</p>
+
+Benchmate is a Chrome extension that listens along while you watch videos or listen to lectures in your browser. It turns what you hear into live transcripts, structured notes, quizzes, Anki cards, and spoken recaps across English and all 22 scheduled Indian languages.
+
+Try it at [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/).
+
+## Problem
+
+Students and self-learners who watch lectures in Indian languages constantly have to pause every few seconds to take notes. Most existing note tools break the moment a teacher switches between Hindi, Tamil, Malayalam, or Kannada and English mid-sentence, leaving learners either switching back to English or writing everything manually.
+
+## Highlights
+
+- **22 Indian languages plus English:** Transcribes live in the spoken language, including natural code-mixed speech like Hinglish and Tanglish, with notes translated into your preferred language.
+- **Structured notes:** Filters out filler and ads to turn lectures into clean, editable Markdown notes with timestamped takeaways.
+- **Quizzes & Anki cards:** Generates active-recall questions and Anki cards automatically from every session.
+- **Audio-first revision:** Play spoken Audio Notes, a 2-voice podcast recap (Aditya and Ritu), or hands-free Audio Drill across 11 Indian voice languages.
+- **Knowledge graph:** Links concepts and related lectures together across your study library.
+- **Text & voice chat:** Ask questions across one lecture or your entire library with timestamp citations, by typing or speaking.
+- **Visual snapshots:** Save key video frames with timestamps while you watch so you can jump straight back to what was on screen.
+- **Live sync:** Side panel and workspace stay in sync during recording, so you can monitor progress or stop and save from either view.
 
 ## How it works
 
 1. Open a lecture on YouTube or any web video player and press **Start Listening** in the side panel.
-2. Benchmate transcribes live in the spoken language, including natural code-mixed speech like Hinglish or Tanglish.
-3. Expand earlier transcript lines anytime with **Read more**, or capture key frames as you watch.
-4. When you pause or finish, Benchmate writes structured notes in your chosen language and generates quizzes, Anki cards, concept links, and semantic search embeddings.
+2. Benchmate transcribes live in the spoken language, with earlier lines expandable anytime via **Read more**.
+3. Capture key frames as you watch if something important appears on screen.
+4. Click **Stop & Save** when you finish. Benchmate writes structured notes in your chosen language and generates quizzes, Anki cards, concept links, and search embeddings.
 5. Open the Workspace to review notes, explore connected lectures, ask questions by text or voice, play a 2-voice podcast recap, or run hands-free Audio Drill.
-
-## Features
-
-- **Live transcription:** Follows spoken lectures in real time across English, 22 Indian languages, and code-mixed speech.
-- **Structured notes:** Removes ads and filler to write clean, editable notes in your preferred language.
-- **Quizzes & Anki cards:** Turns every lecture into active-recall questions and Anki cards automatically.
-- **Knowledge graph:** Links concepts and related lectures across your library.
-- **Text & voice chat:** Ask questions across one lecture or your whole library with timestamp citations, by typing or speaking.
-- **Audio Notes:** Plays a spoken recap of any note in 11 languages.
-- **2-voice podcast recap:** Converts a lecture into a short tutor-and-learner dialogue (Aditya and Ritu).
-- **Audio Drill:** Hands-free flashcard practice that reads a question, pauses, and reveals the answer.
-- **Visual snapshots:** Saves key video frames with timestamps to jump back to what was on screen.
 
 ## Sarvam AI stack
 
@@ -59,6 +77,6 @@ Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, 
 - **Sarvam models used:** Saaras v4, Sarvam Prism, Sarvam 105B, Mayura / Sarvam Translate, EmbeddingGemma 2, and Bulbul v3
 - **Day 1 (Dec 25, 2026):**
   - Connected all 6 Sarvam models live with real error handling
-  - Fixed live Hindi and code-mixed transcription, structured notes, and 2-voice podcast generation
+  - Fixed live Hindi and code-mixed transcription, structured Markdown notes, and 2-voice podcast generation
   - Redesigned the side panel and polished the workspace UI
-  - Deployed at [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)
+  - Set up automatic CI/CD deployment to [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)

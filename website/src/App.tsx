@@ -196,7 +196,8 @@ export function App() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-[#e6e3dc] bg-[#faf9f6]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6">
-          <a href="#overview" className="flex shrink-0 items-center">
+          <a href="#overview" className="flex shrink-0 items-center gap-2">
+            <img src="./benchmate-logo.png" alt="" className="size-6 rounded-[6px] sm:size-7 sm:rounded-[7px]" />
             <span className="font-serif text-[19px] font-medium tracking-[-0.02em] sm:text-[21px]">Benchmate</span>
           </a>
 
@@ -326,7 +327,8 @@ export function App() {
                     {paneMode === '3' ? (
                       <aside className="hidden flex-col justify-between border-r border-[#e6e3dc] bg-[#f5f4ef] p-3 lg:flex">
                         <div>
-                          <div className="mb-4 flex items-center justify-between px-2 pt-1">
+                          <div className="mb-4 flex items-center gap-2 px-2 pt-1">
+                            <img src="./benchmate-logo.png" alt="" className="size-6 shrink-0 rounded-[6px]" />
                             <div className="leading-tight">
                               <div className="font-serif text-[16px] font-medium text-[#1c1b18]">Benchmate</div>
                               <div className="text-[10.5px] text-[#858077]">Study workspace</div>
@@ -1349,7 +1351,10 @@ export function App() {
 
       <footer className="border-t border-[#e6e3dc] pt-8 pb-24 sm:pt-9">
         <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-3 px-4 text-[13px] text-[#78716c] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:px-6">
-          <span className="font-serif text-[18px] font-medium text-[#1c1b18]">Benchmate</span>
+          <span className="inline-flex items-center gap-2 font-serif text-[18px] font-medium text-[#1c1b18]">
+            <img src="./benchmate-logo.png" alt="" className="size-5 rounded-[5px]" />
+            Benchmate
+          </span>
           <span>Built for Sarvam Year-End Hackathon 2026</span>
           <div className="flex items-center gap-6">
             <a href={SANDBOX_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">Simulation</a>

@@ -114,8 +114,8 @@ export function SiteHeader({
           className={`tb-browser-tab${activeTab === 'workspace' ? ' is-active' : ''}`}
           onClick={onOpenDashboard}
         >
-          <span className="tb-tab-favicon tb-tab-favicon-bm font-serif text-[11px] font-medium" aria-hidden="true">
-            B
+          <span className="tb-tab-favicon" aria-hidden="true">
+            <img src="/icons/icon32.png" alt="" className="size-4 rounded-[3px]" />
           </span>
           <span className="tb-tab-title">Benchmate Workspace</span>
         </button>
@@ -179,6 +179,7 @@ export function SiteHeader({
             title="Benchmate extension — open side panel"
             data-testid="extension-button"
           >
+            <img src="/icons/icon32.png" alt="" className="size-4 shrink-0 rounded-[4px]" />
             <span className="tb-ext-name">Benchmate</span>
             {listening ? <span className="tb-ext-badge">{liveLabel ?? 'LIVE'}</span> : null}
           </button>

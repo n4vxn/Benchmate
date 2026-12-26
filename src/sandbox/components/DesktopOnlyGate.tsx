@@ -57,9 +57,10 @@ export function DesktopOnlyGate({ onContinue, starting = false }: DesktopOnlyGat
     >
       <a
         href="/"
-        className="mb-8 font-serif text-[22px] font-medium tracking-[-0.02em] text-[#1c1b18] no-underline"
+        className="mb-8 inline-flex items-center gap-2.5 font-serif text-[22px] font-medium tracking-[-0.02em] text-[#1c1b18] no-underline"
       >
-        Benchmate
+        <img src="/icons/icon128.png" alt="" className="size-8 rounded-[8px]" />
+        <span>Benchmate</span>
       </a>
 
       <section className="w-full max-w-[440px] rounded-2xl border border-[#e6e3dc] bg-white p-6 text-center shadow-[0_18px_48px_rgba(28,27,24,0.06)] sm:p-8">

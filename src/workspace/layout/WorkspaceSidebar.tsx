@@ -90,12 +90,11 @@ export function WorkspaceSidebar({
     >
       <SidebarHeader className="gap-2 px-3 pt-4 pb-1 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         <div className="flex items-center gap-2.5 px-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <span
-            className="hidden font-serif text-[20px] font-medium text-[var(--text-primary)] group-data-[collapsible=icon]:inline"
-            aria-hidden="true"
-          >
-            B
-          </span>
+          <img
+            src="/icons/icon128.png"
+            alt=""
+            className="size-7 shrink-0 rounded-[7px] group-data-[collapsible=icon]:size-8"
+          />
           <div className="flex min-w-0 flex-1 flex-col leading-none group-data-[collapsible=icon]:hidden">
             <span className="truncate font-serif text-[21px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
               Benchmate
