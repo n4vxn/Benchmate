@@ -7,12 +7,8 @@
 <p align="center">Watch any lecture. Keep what clicks.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Sarvam-Year--End%20Hackathon-0F766E?style=flat-square" alt="Sarvam Year-End Hackathon" />
-  <img src="https://img.shields.io/badge/Track-Learn%20a%20New%20Skill-D97706?style=flat-square" alt="Track: Learn a New Skill" />
   <a href="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml"><img src="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml/badge.svg?style=flat-square" alt="Deploy status" /></a>
   <img src="https://img.shields.io/badge/Indian%20languages-22-16A34A?style=flat-square" alt="22 Indian languages" />
-  <img src="https://img.shields.io/badge/Chrome-MV3-3B82F6?style=flat-square" alt="Chrome MV3" />
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square" alt="TypeScript" />
 </p>
 
 Benchmate is a Chrome extension that listens along while you watch videos or listen to lectures in your browser. It turns what you hear into live transcripts, structured notes, quizzes, Anki cards, and spoken recaps across English and all 22 scheduled Indian languages.

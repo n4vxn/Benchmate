@@ -220,7 +220,7 @@ export function App() {
               <ArrowUpRight className="t-learn-chevron size-3.5" aria-hidden="true" />
             </a>
             <Button asChild size="sm" className="h-8 rounded-full bg-[#1c1b18] px-3.5 text-[12.5px] font-medium text-[#faf9f6] hover:bg-[#33312b] sm:h-9 sm:px-4 sm:text-[13px]">
-              <a href={SANDBOX_URL} target="_blank" rel="noreferrer">Test simulation</a>
+              <a href={SANDBOX_URL} target="_blank" rel="noreferrer">Test Here</a>
             </Button>
           </div>
         </div>
@@ -246,7 +246,7 @@ export function App() {
               <Magnetic strength={0.14} className="w-full sm:w-auto">
                 <Button asChild size="lg" className="h-11 w-full rounded-full bg-[#1c1b18] px-6 text-[14px] font-medium text-[#faf9f6] hover:bg-[#33312b] sm:h-12 sm:w-auto sm:text-[14.5px]">
                   <a href={SANDBOX_URL} target="_blank" rel="noreferrer">
-                    <span>Test Simulation Here</span>
+                    <span>Test Here</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </a>
                 </Button>
@@ -1329,7 +1329,7 @@ export function App() {
               <Magnetic strength={0.14} className="w-full sm:w-auto">
                 <Button asChild size="lg" className="h-11 w-full rounded-full bg-[#1c1b18] px-6 text-[14px] font-medium text-[#faf9f6] hover:bg-[#33312b] sm:h-12 sm:w-auto">
                   <a href={SANDBOX_URL} target="_blank" rel="noreferrer">
-                    <span>Test Simulation Here</span>
+                    <span>Test Here</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </a>
                 </Button>
@@ -1357,7 +1357,7 @@ export function App() {
           </span>
           <span>Built for Sarvam Year-End Hackathon 2026</span>
           <div className="flex items-center gap-6">
-            <a href={SANDBOX_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">Simulation</a>
+            <a href={SANDBOX_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">Test Here</a>
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-[#1c1b18]">GitHub</a>
           </div>
         </div>
