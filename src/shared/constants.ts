@@ -20,7 +20,7 @@ export const GENERATE_NOW_SETTLE_MS = 150;
  * generation is skipped until the session crosses the threshold or a note is
  * saved explicitly (e.g. "Generate Note Now"). Set to 0 to disable gating.
  */
-export const SESSION_VISIBILITY_THRESHOLD_SECONDS = 20;
+export const SESSION_VISIBILITY_THRESHOLD_SECONDS = 0;
 
 /**
  * MediaRecorder timeslice (5s) for near-real-time live transcription in the
