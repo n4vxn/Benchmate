@@ -6,19 +6,16 @@ import {
   House,
 } from '@phosphor-icons/react';
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
-import { Button } from '@/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 
@@ -61,15 +58,6 @@ const MENU_BUTTON_CLASS = cn(
   'group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-xl group-data-[collapsible=icon]:px-0',
 );
 
-const RECENT_BUTTON_CLASS = cn(
-  'h-8 gap-2 rounded-full px-3 text-[13px] font-normal text-[var(--text-secondary)]',
-  'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
-  'data-active:bg-[var(--surface-active)] data-active:font-medium data-active:text-[var(--text-primary)]',
-  'focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-  '[&>span:last-child]:truncate',
-  'group-data-[collapsible=icon]:hidden',
-);
-
 /**
  * Single Granola-style sidebar: brand header, Workspace navigation, a Recent
  * sessions list and a compact footer (Settings + local workspace). Collapses
@@ -78,8 +66,6 @@ const RECENT_BUTTON_CLASS = cn(
  */
 export function WorkspaceSidebar({
   active,
-  activeSessionId,
-  recentSessions,
   onNavigate,
 }: WorkspaceSidebarProps) {
   return (
@@ -88,34 +74,18 @@ export function WorkspaceSidebar({
       aria-label="Workspace navigation"
       className="[&_[data-slot=sidebar-inner]]:bg-[var(--surface-rail)]"
     >
-      <SidebarHeader className="gap-2 px-3 pt-4 pb-1 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
-        <div className="flex items-center gap-2.5 px-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      <SidebarHeader className="items-center px-0 pt-4 pb-1">
+        <div className="flex items-center justify-center">
           <img
             src="/icons/icon128.png"
-            alt=""
-            className="size-7 shrink-0 rounded-[7px] group-data-[collapsible=icon]:size-8"
-          />
-          <div className="flex min-w-0 flex-1 flex-col leading-none group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-serif text-[21px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
-              Benchmate
-            </span>
-            <span className="mt-1.5 truncate text-[11.5px] text-[var(--text-secondary)]">
-              Study workspace
-            </span>
-          </div>
-          <SidebarTrigger
-            className="-mr-1.5 size-8 shrink-0 rounded-full text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] group-data-[collapsible=icon]:hidden"
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar (⌘B)"
+            alt="Benchmate"
+            className="size-8 shrink-0 rounded-[7px]"
           />
         </div>
       </SidebarHeader>
 
       <SidebarContent className="gap-0 px-1 pt-3">
         <SidebarGroup className="gap-1 p-2 pb-1">
-          <SidebarGroupLabel className="h-7 px-2.5 text-[11.5px] font-medium text-[var(--text-tertiary)] group-data-[collapsible=icon]:hidden">
-            Workspace
-          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {NAV_ITEMS.map(({ key, label, hash, Icon }) => {
@@ -138,53 +108,6 @@ export function WorkspaceSidebar({
                 );
               })}
             </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup className="gap-1 p-2 pt-2">
-          <SidebarGroupLabel className="flex h-7 items-center justify-between gap-2 px-2.5 text-[11.5px] font-medium text-[var(--text-tertiary)] group-data-[collapsible=icon]:hidden">
-            <span>Recent</span>
-            {recentSessions.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={() => onNavigate('#/library')}
-                className="h-5 rounded-full px-1.5 text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-              >
-                All sessions
-              </Button>
-            ) : null}
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            {recentSessions.length === 0 ? (
-              <p className="px-3 pb-1 text-[12px] leading-relaxed text-[var(--text-tertiary)] group-data-[collapsible=icon]:hidden">
-                No sessions yet
-              </p>
-            ) : (
-              <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:hidden">
-                {recentSessions.map((session) => {
-                  const isActive = activeSessionId === session.id && active === 'session';
-                  return (
-                    <SidebarMenuItem key={session.id}>
-                      <SidebarMenuButton
-                        type="button"
-                        size="sm"
-                        isActive={isActive}
-                        tooltip={session.title}
-                        onClick={() => onNavigate(`#/session/${encodeURIComponent(session.id)}`)}
-                        aria-label={session.title}
-                        aria-current={isActive ? 'page' : undefined}
-                        data-session-id={session.id}
-                        className={RECENT_BUTTON_CLASS}
-                      >
-                        <span>{session.title}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            )}
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

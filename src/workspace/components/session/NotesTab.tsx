@@ -33,7 +33,6 @@ import type { EngineSnapshot } from '../../../shared/types';
 import { unwrapRawNoteJson } from '../../../adapters/sarvam/sarvam-note-synthesizer';
 import { deleteNoteVersion, updateNoteContent } from '../../../storage/repository';
 import { RenderedMarkdown } from '../shared/RenderedMarkdown';
-import { NoteAudioControls } from './NoteAudioControls';
 import {
   ToolChips,
   SelectionActions,
@@ -821,11 +820,6 @@ export function NotesTab({
               </Badge>
             ) : null}
           </div>
-          <NoteAudioControls
-            title={bundle.session.title || 'Lecture'}
-            markdown={displayMarkdown}
-            languageCode={noteLanguage}
-          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Note options">

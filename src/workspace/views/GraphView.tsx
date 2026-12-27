@@ -1262,16 +1262,6 @@ export function GraphView({ library, onOpenSession }: GraphViewProps) {
           >
             <Card className="relative gap-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
               {canvasArea}
-              <div className="pointer-events-none absolute bottom-3 left-3.5 flex items-center gap-3 rounded-full border border-[var(--border-subtle)] bg-card/90 px-3 py-1 text-[11px] text-[var(--text-tertiary)] backdrop-blur-sm">
-                <span className="flex items-center gap-1.5">
-                  <span className="inline-block size-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                  Related
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="inline-block h-0 w-3.5 border-t border-dashed border-[var(--text-tertiary)]" aria-hidden="true" />
-                  Mentions
-                </span>
-              </div>
             </Card>
 
             {panelNode ? (

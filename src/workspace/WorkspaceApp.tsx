@@ -19,7 +19,6 @@ import { ReviewView } from './views/ReviewView';
 import { SessionView } from './views/SessionView';
 import { SettingsView } from './views/SettingsView';
 
-const SIDEBAR_STORAGE_KEY = 'ambient-notes.workspace.railCollapsed';
 const LAYOUT_STORAGE_KEY = 'ambient-notes.workspace.sessionLayout';
 const LIBRARY_RELOAD_DEBOUNCE_MS = 320;
 const RECENT_LIMIT = 8;
@@ -37,22 +36,6 @@ interface RuntimeSignature {
   noteCount: number;
   latestNoteVersion: number | null;
   state: string;
-}
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSidebarCollapsed(collapsed: boolean): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
-  } catch {
-    // Storage disabled: keep the preference for this page view only.
-  }
 }
 
 function readSessionLayout(): SessionLayout {
@@ -157,7 +140,6 @@ export function WorkspaceApp() {
 
   const [engineSnapshot, setEngineSnapshot] = useState<EngineSnapshot | null>(null);
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
   const [sessionLayout, setSessionLayout] = useState<SessionLayout>(readSessionLayout);
   const clearingRef = useRef(false);
 
@@ -326,14 +308,6 @@ export function WorkspaceApp() {
   }, [engineSnapshot, activeSessionId, reloadBundle, reloadLibrary]);
 
   /* --------------------------------- Handlers ------------------------------ */
-
-  const handleSidebarOpenChange = useCallback((open: boolean) => {
-    setSidebarCollapsed((current) => {
-      const next = !open;
-      if (next !== current) writeSidebarCollapsed(next);
-      return next;
-    });
-  }, []);
 
   const handleChangeLayout = useCallback((layout: SessionLayout) => {
     setSessionLayout(layout);
@@ -548,8 +522,8 @@ export function WorkspaceApp() {
 
   return (
     <SidebarProvider
-      open={!sidebarCollapsed}
-      onOpenChange={handleSidebarOpenChange}
+      open={false}
+      onOpenChange={() => {}}
       className="ws-sidebar-provider h-svh w-full overflow-hidden bg-[var(--bg-app)]"
     >
       <WorkspaceSidebar

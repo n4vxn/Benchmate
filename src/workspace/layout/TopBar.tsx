@@ -59,8 +59,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -288,18 +286,6 @@ export function TopBar({
 
   return (
     <header className="relative z-30 flex h-14 shrink-0 items-center gap-1.5 px-3 sm:gap-2 sm:px-5 lg:px-7">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <SidebarTrigger
-            className={cn(ICON_BUTTON_CLASS, '-ml-1 size-8')}
-            aria-label="Toggle navigation sidebar"
-          />
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Toggle sidebar (⌘B)</TooltipContent>
-      </Tooltip>
-
-      <Separator orientation="vertical" className="mx-1 h-4! bg-[var(--border-subtle)]" />
-
       <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="History">
         <Tooltip>
           <TooltipTrigger asChild>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import {
   Cards,
   ChatCircleDots,
+  Headphones,
   NotePencil,
   PresentationChart,
   ShareNetwork,
@@ -14,6 +15,7 @@ import { NotesTab } from './NotesTab';
 import { SlidesTab } from './SlidesTab';
 import { ConnectionsTab } from './ConnectionsTab';
 import { QuizTab } from './QuizTab';
+import { AudioTab } from './AudioTab';
 import { ChatTab, type ChatPrefill } from './ChatTab';
 import './session.css';
 
@@ -40,6 +42,7 @@ const STUDY_TABS: readonly TabMeta[] = [
   { id: 'slides', label: 'Slides', Icon: PresentationChart },
   { id: 'connections', label: 'Connections', Icon: ShareNetwork },
   { id: 'quiz', label: 'Quiz', Icon: Cards },
+  { id: 'audio', label: 'Audio', Icon: Headphones },
   { id: 'chat', label: 'Chat', Icon: ChatCircleDots },
 ];
 
@@ -189,6 +192,9 @@ export function StudyPane({
         </TabsContent>
         <TabsContent value="quiz" className="study-body study-body--scroll">
           <QuizTab bundle={bundle} onGoToNotes={() => onTabChange('notes')} onReloadBundle={onReloadBundle} />
+        </TabsContent>
+        <TabsContent value="audio" className="study-body study-body--scroll">
+          <AudioTab bundle={bundle} />
         </TabsContent>
         <TabsContent value="chat" className="study-body study-body--chat">
           <ChatTab bundle={bundle} prefill={chatPrefill} />

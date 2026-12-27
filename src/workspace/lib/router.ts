@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export type SessionTab = 'notes' | 'slides' | 'connections' | 'quiz' | 'chat';
+export type SessionTab = 'notes' | 'slides' | 'connections' | 'quiz' | 'audio' | 'chat';
 
 export type WorkspaceRoute =
   | { path: 'library' }
@@ -35,6 +35,7 @@ const SESSION_TABS: ReadonlySet<string> = new Set<SessionTab>([
   'slides',
   'connections',
   'quiz',
+  'audio',
   'chat',
 ]);
 const FALLBACK_HASH = '#/library';
