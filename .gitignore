@@ -8,3 +8,5 @@ website/dist/
 website/DO_NOT_PUSH.md
 website/AGENTS.md
 *.har
+opencode.json
+AGENTS.md

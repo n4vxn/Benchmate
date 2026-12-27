@@ -31,6 +31,7 @@ import {
   recomputeSessionStats,
   saveNote,
   storeAudioChunk,
+  updateChunkTranscription,
 } from '../../storage/repository';
 import { flattenLibrary } from './sessionLoader';
 import { clipText } from './text';
@@ -656,6 +657,22 @@ async function seedOneVideo(
   // 3. Real mock pipeline: transcription -> filter -> vision -> synthesis.
   const keyterms = buildKeyterms(video);
   const transcription = await adapters.transcriber.transcribe({ chunks, keyterms, metadata: video, session });
+  const segmentsByChunk = new Map<string, typeof transcription.segments>();
+  for (const segment of transcription.segments) {
+    if (!segment.chunkId) continue;
+    const list = segmentsByChunk.get(segment.chunkId) ?? [];
+    list.push(segment);
+    segmentsByChunk.set(segment.chunkId, list);
+  }
+  for (const chunk of chunks) {
+    const segments = segmentsByChunk.get(chunk.id) ?? [];
+    await updateChunkTranscription(chunk.id, {
+      transcriptStatus: 'done',
+      transcriptText: segments.map((segment) => segment.text).join(' '),
+      transcriptSegments: segments,
+      transcriptLanguage: transcription.languageCode,
+    });
+  }
   const filterResult = await adapters.momentFilter.filter({ segments: transcription.segments, metadata: video });
   const visionResults = await adapters.vision.analyzeFrames({ frames, metadata: video });
   const draft = await adapters.synthesizer.synthesize({

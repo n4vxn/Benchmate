@@ -78,25 +78,47 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isBackgroundCommand(message)) {
     const command = message as BackgroundCommand;
+    const respond = (): void => {
+      void engine
+        .handleRuntimeMessage(command, sender)
+        .then((result) => sendResponse(result))
+        .catch((error: unknown) => {
+          console.error('[Ambient Notes] Command failed', command.type, error);
+          const failureResult = {
+            ok: false,
+            code: 'INTERNAL_ERROR',
+            message: errorMessage(error),
+          };
+          sendResponse(failureResult);
+        });
+    };
+
     if (command.type === 'START_LISTENING' && !command.streamId && typeof command.tabId === 'number') {
       const cached = pendingStreamIds.get(command.tabId);
       if (cached) {
         pendingStreamIds.delete(command.tabId);
         (command as BackgroundCommand & { streamId?: string }).streamId = cached;
+        respond();
+        return true;
       }
+      // The worker may have restarted between the toolbar click and Start
+      // Listening; recover the stream id cached in chrome.storage.session.
+      const key = `${PENDING_STREAM_PREFIX}${command.tabId}`;
+      void chrome.storage.session
+        ?.get(key)
+        .then((stored) => {
+          const streamId = stored?.[key];
+          if (typeof streamId === 'string' && streamId.length > 0) {
+            (command as BackgroundCommand & { streamId?: string }).streamId = streamId;
+            void chrome.storage.session?.remove(key).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => respond());
+      return true;
     }
-    void engine
-      .handleRuntimeMessage(command, sender)
-      .then((result) => sendResponse(result))
-      .catch((error: unknown) => {
-        console.error('[Ambient Notes] Command failed', command.type, error);
-        const failureResult = {
-          ok: false,
-          code: 'INTERNAL_ERROR',
-          message: errorMessage(error),
-        };
-        sendResponse(failureResult);
-      });
+
+    respond();
     return true; // async command response
   }
 

@@ -76,6 +76,8 @@ export class YouTubeObserver implements ContentObserver {
   /** Last video id the background was told about; may outlive loadedVideoId during a switch. */
   private notifiedVideoId: string | null = null;
   private loadedMetadata: VideoMetadata | null = null;
+  /** Metadata of the video we just left, used to detect stale DOM during a switch. */
+  private previousMetadata: VideoMetadata | null = null;
   private pendingLoad: PendingLoad | null = null;
 
   private loadTimer: number | null = null;
@@ -301,6 +303,7 @@ export class YouTubeObserver implements ContentObserver {
     // Do not emit VIDEO_UNLOADED here: the background keeps the tabCapture stream
     // alive and expects a single VIDEO_LOADED for the next video to flush the old
     // session and continue listening.
+    this.previousMetadata = this.loadedMetadata;
     this.loadedVideoId = null;
     this.loadedMetadata = null;
     this.lastEmittedMetadataSig = '';
@@ -319,6 +322,7 @@ export class YouTubeObserver implements ContentObserver {
     this.loadedVideoId = null;
     this.notifiedVideoId = null;
     this.loadedMetadata = null;
+    this.previousMetadata = null;
     this.lastEmittedMetadataSig = '';
     this.adActive = false;
     this.endedForVideo = false;
@@ -375,6 +379,11 @@ export class YouTubeObserver implements ContentObserver {
     const metadata = extractVideoMetadata(parsed, video, this.metadataCache);
     const metadataReliable =
       metadata.title !== UNKNOWN_VIDEO_TITLE || metadata.channel !== UNKNOWN_CHANNEL_NAME;
+    const domLooksStale =
+      !playerReady &&
+      this.previousMetadata !== null &&
+      metadata.title === this.previousMetadata.title &&
+      metadata.channel === this.previousMetadata.channel;
 
     // Wait for the player to switch videos and for the player/DOM metadata to
     // describe the new video, but never block longer than the hard deadline.
@@ -382,7 +391,7 @@ export class YouTubeObserver implements ContentObserver {
       !hardDeadline &&
       (!video ||
         (playerMismatch && !metadataReliable) ||
-        (!playerReady && !metadataReliable) ||
+        (!playerReady && (!metadataReliable || domLooksStale)) ||
         (pending.attempts < 2 && !playerReady && metadata.title === UNKNOWN_VIDEO_TITLE));
 
     if (shouldWait) {
@@ -394,27 +403,39 @@ export class YouTubeObserver implements ContentObserver {
     this.clearLoadTimer();
 
     const metadataFresh = extractVideoMetadata(parsed, video, this.metadataCache);
+    // At the hard deadline the DOM may still describe the previous video. Never
+    // attach that stale title/channel to the new video; later metadata refreshes
+    // will fill in the real values once YouTube updates the page.
+    const metadataStillStale =
+      domLooksStale &&
+      this.previousMetadata !== null &&
+      metadataFresh.title === this.previousMetadata.title &&
+      metadataFresh.channel === this.previousMetadata.channel;
+    const resolvedMetadata = metadataStillStale
+      ? { ...metadataFresh, title: UNKNOWN_VIDEO_TITLE, channel: UNKNOWN_CHANNEL_NAME }
+      : metadataFresh;
     const adShowing = this.detectAdShowing();
     const media = adShowing
       ? {
           currentTime: this.lastNonAdTime,
-          duration: this.lastNonAdDuration || metadataFresh.duration,
+          duration: this.lastNonAdDuration || resolvedMetadata.duration,
           isPlaying: false,
           playbackRate: video?.playbackRate ?? 1,
           ended: false,
         }
-      : this.readMediaState(video, metadataFresh.duration);
+      : this.readMediaState(video, resolvedMetadata.duration);
 
     this.loadedVideoId = pending.videoId;
     this.notifiedVideoId = pending.videoId;
-    this.loadedMetadata = metadataFresh;
-    this.lastEmittedMetadataSig = metadataSignature(metadataFresh);
-    this.metadataCache.set(pending.videoId, metadataFresh);
+    this.loadedMetadata = resolvedMetadata;
+    this.previousMetadata = null;
+    this.lastEmittedMetadataSig = metadataSignature(resolvedMetadata);
+    this.metadataCache.set(pending.videoId, resolvedMetadata);
     this.lastKnownPaused = video ? video.paused || video.ended : true;
     this.endedForVideo = false;
     this.adActive = adShowing;
     this.lastNonAdTime = media.currentTime;
-    this.lastNonAdDuration = media.duration || metadataFresh.duration;
+    this.lastNonAdDuration = media.duration || resolvedMetadata.duration;
     this.previousSceneSample = null;
     this.lastSceneSampleAt = 0;
     this.lastSceneChangedAt = 0;
@@ -425,9 +446,9 @@ export class YouTubeObserver implements ContentObserver {
       at: now,
       url: parsed.canonicalUrl ?? location.href,
       videoId: pending.videoId,
-      video: metadataFresh,
+      video: resolvedMetadata,
       currentTime: media.currentTime,
-      duration: media.duration || metadataFresh.duration,
+      duration: media.duration || resolvedMetadata.duration,
       isPlaying: media.isPlaying,
       isAd: adShowing,
       playbackRate: media.playbackRate,

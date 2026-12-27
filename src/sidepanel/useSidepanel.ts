@@ -180,6 +180,10 @@ export function useSidepanel(): SidepanelController {
 
       // Capture just detached (Stop & Save, tab closed, track ended, …).
       if (previousRt && previousRt.captureAttached && !rt.captureAttached) scheduleLibraryRefresh(200);
+
+      // Video switch / new session: the library gained or updated a row.
+      if (previousRt && previousRt.sessionId !== rt.sessionId) scheduleLibraryRefresh(250);
+      if (previousRt && !previousRt.captureAttached && rt.captureAttached) scheduleLibraryRefresh(250);
     },
     [scheduleLibraryRefresh],
   );

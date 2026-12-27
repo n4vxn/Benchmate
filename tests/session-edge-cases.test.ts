@@ -84,14 +84,15 @@ function makeTab(tabId: number, overrides: Partial<PlaybackTabInfo> = {}): Playb
 
 describe('session visibility helpers', () => {
   it('isSessionVisible: noteCount > 0 overrides the threshold; otherwise buffered seconds must reach it', () => {
-    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 0 })).toBe(false);
-    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 19.99 })).toBe(false);
-    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 20 })).toBe(true);
-    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 45 })).toBe(true);
-    expect(isSessionVisible({ noteCount: 1, totalBufferedSeconds: 2 })).toBe(true);
+    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 0 }, 20)).toBe(false);
+    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 19.99 }, 20)).toBe(false);
+    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 20 }, 20)).toBe(true);
+    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 45 }, 20)).toBe(true);
+    expect(isSessionVisible({ noteCount: 1, totalBufferedSeconds: 2 }, 20)).toBe(true);
     expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 5 }, 5)).toBe(true);
     expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 4.9 }, 5)).toBe(false);
-    // Threshold 0 disables gating entirely.
+    // The default threshold is 0, which disables gating entirely.
+    expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 0 })).toBe(true);
     expect(isSessionVisible({ noteCount: 0, totalBufferedSeconds: 0 }, 0)).toBe(true);
   });
 
@@ -114,7 +115,7 @@ describe('session visibility helpers', () => {
     };
     const snapshot = JSON.stringify(library);
 
-    const filtered = filterLibraryForDisplay(library);
+    const filtered = filterLibraryForDisplay(library, 20);
 
     expect(filtered.playlists).toHaveLength(1);
     expect(filtered.playlists[0]?.playlist.id).toBe('PL_MIXED');
@@ -152,9 +153,10 @@ describe('session visibility helpers', () => {
       ],
       generatedAt: '2026-01-01T00:00:00.000Z',
     };
-    expect(countHiddenSessions(library)).toBe(3);
+    expect(countHiddenSessions(library, 20)).toBe(3);
     expect(countHiddenSessions(library, 10)).toBe(2);
     expect(countHiddenSessions(library, 0)).toBe(0);
+    expect(countHiddenSessions(library)).toBe(0);
   });
 
   it('data layer excludes hidden sessions from visible library, recents, review and library chat without re-seeding', async () => {
@@ -189,14 +191,14 @@ describe('session visibility helpers', () => {
     }
     await recomputeSessionStats(session.id, { touch: false });
 
-    // Raw library keeps the session; the display helpers hide it.
+    // With the default threshold of 0, short sessions stay visible in the library.
     expect((await getLibraryData()).standalone).toHaveLength(1);
-    expect((await loadVisibleLibrary()).standalone).toHaveLength(0);
-    expect(await loadRecentSessions(6)).toEqual([]);
+    expect((await loadVisibleLibrary()).standalone).toHaveLength(1);
+    expect(await loadRecentSessions(6)).toHaveLength(1);
     expect(await loadReviewItems()).toEqual([]);
     const chat = await answerLibraryQuestion('summarize my library');
     expect(chat.citations).toEqual([]);
-    expect(chat.text.toLowerCase()).toContain('empty');
+    expect(chat.text.toLowerCase()).toContain('1 session');
 
     // Seeding checks the raw library, so a hidden session prevents re-seeding.
     expect(await seedDemoLibrary()).toBe(false);

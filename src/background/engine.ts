@@ -2098,15 +2098,27 @@ export class Engine {
     }
     // Switch videos: draft/save the previous session, then arm the new one on
     // the same captured tab and media stream.
-    await this.flushCurrentSessionForReplacement();
-    await this.activateNewVideoOnStream(tabId, {
-      video: event.video,
-      currentTime: event.currentTime,
-      duration: event.duration || event.video.duration,
-      isPlaying: event.isPlaying,
-      isAd: event.isAd,
-      playbackRate: event.playbackRate,
-    });
+    try {
+      await this.flushCurrentSessionForReplacement();
+    } catch (error) {
+      this.addLog('background', 'warn', 'Could not flush the previous session before switching videos', errorMessage(error));
+    }
+    try {
+      await this.activateNewVideoOnStream(tabId, {
+        video: event.video,
+        currentTime: event.currentTime,
+        duration: event.duration || event.video.duration,
+        isPlaying: event.isPlaying,
+        isAd: event.isAd,
+        playbackRate: event.playbackRate,
+      });
+    } catch (error) {
+      const message = `Could not switch to the new video: ${errorMessage(error)}`;
+      this.addLog('background', 'error', message);
+      await this.closeCaptureQuietly().catch(() => undefined);
+      this.resetToIdle(message);
+      return;
+    }
     this.addLog('content', 'info', `VIDEO_LOADED · switched to ${event.video.title}`);
   }
 
@@ -2610,8 +2622,13 @@ export class Engine {
     ]);
     r.dirtyChunks = r.chunkCount > 0 && (latest === null || r.chunkCount > latest.chunkCount);
     if (!this.hasInFlightGeneration(sessionId) && (r.dirtyChunks || r.noteCount === 0)) {
-      const result = await this.triggerFlush('switch', { force: false });
-      if (!result.ok) r.state = 'SAVED';
+      try {
+        const result = await this.triggerFlush('switch', { force: false });
+        if (!result.ok) r.state = 'SAVED';
+      } catch (error) {
+        this.addLog('background', 'warn', 'Could not start draft for previous session during video switch', errorMessage(error));
+        r.state = 'SAVED';
+      }
     }
   }
 
@@ -3258,7 +3275,7 @@ export class Engine {
 
   private async handleGetLibrary(): Promise<CommandResult<LibraryData>> {
     try {
-      return { ok: true, data: filterLibraryForDisplay(await getLibraryData()) };
+      return { ok: true, data: filterLibraryForDisplay(await getLibraryData(), this.visibilityThresholdSeconds) };
     } catch (error) {
       return failure('INTERNAL_ERROR', `Could not read library: ${errorMessage(error)}`);
     }

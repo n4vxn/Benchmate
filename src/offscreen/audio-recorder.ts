@@ -119,6 +119,14 @@ export class AudioCaptureController {
   startRecording(sessionId: string, clock: RecorderClock): Promise<OffscreenStartData> {
     return this.enqueue(async () => {
       if (!this.stream) throw new Error('No captured media stream is available. Start capture first.');
+
+      // Never reuse a run that belongs to another session or a recorder that
+      // has already stopped: finalize the old run first so its last chunk is
+      // committed under the old session id before the new one begins.
+      if (this.activeRun && (this.activeRun.sessionId !== sessionId || !this.recorder || this.recorder.state === 'inactive')) {
+        await this.stopActiveRecorder('command');
+      }
+
       this.clock = clock;
       this.sessionId = sessionId;
       if (this.activeRun && this.recorder && this.recorder.state !== 'inactive') {
@@ -479,8 +487,21 @@ export class AudioCaptureController {
     if (run.finalized) return run.stopPromise;
     run.stopReason = reason;
     if (rec.state === 'inactive') {
-      await this.finalizeRun(run, rec);
-      return run.stopPromise;
+      // The recorder was already stopped (e.g. by rotation) but its `onstop`
+      // event has not fired yet. Wait for that event to flush the final
+      // `dataavailable` chunk and finalize the run; finalizing here would
+      // resolve the stop before the last chunk is persisted.
+      return new Promise<OffscreenStopData>((resolve) => {
+        const fallback = window.setTimeout(() => {
+          void this.finalizeRun(run, rec)
+            .then(() => run.stopPromise)
+            .then(resolve);
+        }, 1500);
+        void run.stopPromise.then((data) => {
+          window.clearTimeout(fallback);
+          resolve(data);
+        });
+      });
     }
     try {
       rec.stop();

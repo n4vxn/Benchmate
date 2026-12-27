@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildMockMomentDecisions,
-  buildMockNoteDraft,
-  buildMockVisionResults,
   buildPrismDecision,
   buildPrismRequestBody,
   buildSarvamNotePayload,
@@ -302,7 +299,8 @@ describe('SarvamTranscriber', () => {
     const file = form.get('file') as File;
     expect(file.name).toBe('chunk.webm');
     expect(file.size).toBe(256);
-    expect(file.type).toBe('audio/webm;codecs=opus');
+    // Sarvam rejects `;codecs=opus`, so the adapter normalizes the MIME type.
+    expect(file.type).toBe('audio/webm');
 
     expect(result).toEqual({
       provider: 'sarvam-saaras-v4',
@@ -775,34 +773,25 @@ describe('SarvamMomentFilter', () => {
     expect(result.decisions[1]).toMatchObject({ keep: false, shouldCaptureFrame: false, reason: 'classified as filler/ad by Sarvam Prism' });
   });
 
-  it('falls back to mock decisions for only the failing segment(s)', async () => {
+  it('throws SarvamApiError after retrying a failing segment instead of falling back to mocks', async () => {
     const { fetchImpl, calls } = createFetch((_req, index) => {
-      if (index === 1) return new Response('server exploded', { status: 500 });
-      if (index === 2) throw new TypeError('socket closed');
-      return jsonResponse(prismResponse(0.2, 0.9, index === 0 ? 'concept' : 'example'));
+      if (index === 0) return jsonResponse(prismResponse(0.2, 0.9, 'concept'));
+      return new Response('server exploded', { status: 500 });
     });
-    const filter = new SarvamMomentFilter({ apiKey: API_KEY, fetchImpl });
+    const filter = new SarvamMomentFilter({ apiKey: API_KEY, fetchImpl, retryBaseDelayMs: 0 });
     const segments = [
       makeSegment('s0', 'The derivative measures instantaneous rate of change.', 0, 4),
       makeSegment('s1', 'Um, let me think about that for a second before moving on.', 4, 8),
-      makeSegment('s2', 'Look at this chart: the slope rises quickly and then levels off.', 8, 12),
-      makeSegment('s3', 'A worked example shows every intermediate step in detail.', 12, 16),
     ];
-    const mock = buildMockMomentDecisions(segments);
 
-    const result = await filter.filter({ segments, metadata: METADATA });
+    const error = await filter.filter({ segments, metadata: METADATA }).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(SarvamApiError);
+    expect(error).toMatchObject({ status: 500, retryable: true });
+    // s0 succeeds once; s1 fails once and is retried twice.
     expect(calls).toHaveLength(4);
-    expect(result.decisions).toHaveLength(4);
-    expect(result.decisions[0]).toEqual(buildPrismDecision(segments[0], prismResponse(0.2, 0.9, 'concept')));
-    expect(result.decisions[1]).toEqual(mock[1]);
-    expect(result.decisions[2]).toEqual(mock[2]);
-    expect(result.decisions[3].reason).toBe('Prism: example/demo');
-    expect(result.kept).toEqual(result.decisions.filter((d) => d.keep));
-    expect(result.skipped).toEqual(result.decisions.filter((d) => !d.keep));
-    expect(result.provider).toBe('sarvam-prism');
   });
 
-  it('uses mock decisions for all segments and stops calling after a first-call 401/403', async () => {
+  it('throws SarvamApiError on 401/403 without retrying', async () => {
     for (const status of [401, 403]) {
       const { fetchImpl, calls } = createFetch(() => new Response('forbidden', { status }));
       const filter = new SarvamMomentFilter({ apiKey: API_KEY, fetchImpl });
@@ -811,15 +800,15 @@ describe('SarvamMomentFilter', () => {
         makeSegment('s1', 'Second substantive explanation of limits.', 4, 8),
         makeSegment('s2', 'Um, okay, so yeah.', 8, 9),
       ];
-      const result = await filter.filter({ segments, metadata: METADATA });
-      expect(calls).toHaveLength(1);
-      expect(result.decisions).toEqual(buildMockMomentDecisions(segments));
-      expect(result.provider).toBe('sarvam-prism');
-      expect(result.kept.length + result.skipped.length).toBe(3);
+      const error = await filter.filter({ segments, metadata: METADATA }).catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(SarvamApiError);
+      expect(error).toMatchObject({ status, retryable: false });
+      // All three segments are dispatched once; auth failures are not retried.
+      expect(calls).toHaveLength(3);
     }
   });
 
-  it('only falls back for the auth-failed segment when 401 happens after a successful first call', async () => {
+  it('throws when 401 happens after a successful first call without falling back', async () => {
     const { fetchImpl, calls } = createFetch((_req, index) => {
       if (index === 0) return jsonResponse(prismResponse(0.2, 0.9, 'concept'));
       return new Response('unauthorized', { status: 401 });
@@ -830,12 +819,10 @@ describe('SarvamMomentFilter', () => {
       makeSegment('s1', 'Second substantive explanation of limits.', 4, 8),
       makeSegment('s2', 'Third substantive explanation of integrals.', 8, 12),
     ];
-    const mock = buildMockMomentDecisions(segments);
-    const result = await filter.filter({ segments, metadata: METADATA });
+    const error = await filter.filter({ segments, metadata: METADATA }).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(SarvamApiError);
+    expect(error).toMatchObject({ status: 401, retryable: false });
     expect(calls).toHaveLength(3);
-    expect(result.decisions[0].reason).toBe('Prism: core concept');
-    expect(result.decisions[1]).toEqual(mock[1]);
-    expect(result.decisions[2]).toEqual(mock[2]);
   });
 
   it('returns empty results without any fetch for no segments', async () => {
@@ -1018,62 +1005,66 @@ describe('SarvamVision', () => {
     expect(buildVisionSummary('  Short   summary  ')).toBe('Short summary');
   });
 
-  it('falls back to the mock placeholder per frame on API errors, keeping frame order', async () => {
+  it('throws SarvamApiError on API errors without falling back to mock placeholders', async () => {
     const { fetchImpl, calls } = docAiFetch({
       failSubmitAt: [1],
       statuses: ['completed'],
       results: () => ({ pages: [{ text: '- Slide heading\n- bullet point' }] }),
     });
-    const vision = new SarvamVision({ apiKey: API_KEY, fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 });
+    const vision = new SarvamVision({
+      apiKey: API_KEY,
+      fetchImpl,
+      pollIntervalMs: 1,
+      pollTimeoutMs: 200,
+      maxRetries: 0,
+    });
     const frames = [makeFrame('f_ok', 10), makeFrame('f_fail', 20), makeFrame('f_ok_2', 30)];
-    const results = await vision.analyzeFrames({ frames, metadata: METADATA });
-    const mock = buildMockVisionResults([frames[1]], METADATA)[0];
+    const error = await vision.analyzeFrames({ frames, metadata: METADATA }).catch((err: unknown) => err);
 
-    expect(results).toHaveLength(3);
-    expect(results[0]).toMatchObject({ frameId: 'f_ok', provider: 'sarvam-doc-ai', kind: 'slide', confidence: 0.8 });
-    expect(results[1]).toEqual(mock);
-    expect(results[1]).toMatchObject({ frameId: 'f_fail', timestamp: 20, provider: 'mock-vision' });
-    expect(results[2]).toMatchObject({ frameId: 'f_ok_2', provider: 'sarvam-doc-ai' });
+    expect(error).toBeInstanceOf(SarvamApiError);
+    expect(error).toMatchObject({ status: 500, retryable: true });
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(3);
   });
 
-  it('falls back when a job fails, is rejected, loses its job_id, or times out', async () => {
+  it('throws when a job fails, is rejected, loses its job_id, or times out', async () => {
     const frame = makeFrame('f_bad', 7.5);
-    const mock = buildMockVisionResults([frame], METADATA)[0];
 
     const failed = docAiFetch({ statuses: ['failed'] });
-    const failedResult = await new SarvamVision({ apiKey: API_KEY, fetchImpl: failed.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
-      frames: [frame],
-      metadata: METADATA,
-    });
-    expect(failedResult).toEqual([mock]);
+    await expect(
+      new SarvamVision({ apiKey: API_KEY, fetchImpl: failed.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
+        frames: [frame],
+        metadata: METADATA,
+      }),
+    ).rejects.toThrow(/failed/);
     expect(failed.calls.some((call) => call.url.endsWith('/results'))).toBe(false);
 
     const rejected = docAiFetch({ statuses: ['rejected'] });
-    const rejectedResult = await new SarvamVision({ apiKey: API_KEY, fetchImpl: rejected.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
-      frames: [frame],
-      metadata: METADATA,
-    });
-    expect(rejectedResult).toEqual([mock]);
-    expect(rejectedResult[0]).toMatchObject({ frameId: 'f_bad', timestamp: 7.5 });
+    await expect(
+      new SarvamVision({ apiKey: API_KEY, fetchImpl: rejected.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
+        frames: [frame],
+        metadata: METADATA,
+      }),
+    ).rejects.toThrow(/rejected/);
 
     const noJob = docAiFetch({ jobId: () => null });
-    const noJobResult = await new SarvamVision({ apiKey: API_KEY, fetchImpl: noJob.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
-      frames: [frame],
-      metadata: METADATA,
-    });
-    expect(noJobResult).toEqual([mock]);
+    await expect(
+      new SarvamVision({ apiKey: API_KEY, fetchImpl: noJob.fetchImpl, pollIntervalMs: 1, pollTimeoutMs: 200 }).analyzeFrames({
+        frames: [frame],
+        metadata: METADATA,
+      }),
+    ).rejects.toThrow(/job_id/);
     expect(noJob.calls).toHaveLength(1);
 
     const pendingForever = docAiFetch({ statuses: ['pending'] });
     const started = Date.now();
-    const timedOut = await new SarvamVision({
-      apiKey: API_KEY,
-      fetchImpl: pendingForever.fetchImpl,
-      pollIntervalMs: 2,
-      pollTimeoutMs: 25,
-    }).analyzeFrames({ frames: [frame], metadata: METADATA });
-    expect(timedOut).toEqual([mock]);
+    await expect(
+      new SarvamVision({
+        apiKey: API_KEY,
+        fetchImpl: pendingForever.fetchImpl,
+        pollIntervalMs: 2,
+        pollTimeoutMs: 25,
+      }).analyzeFrames({ frames: [frame], metadata: METADATA }),
+    ).rejects.toThrow(/timed out/);
     expect(Date.now() - started).toBeLessThan(2000);
     expect(pendingForever.calls.filter((call) => call.url.endsWith('/status')).length).toBeGreaterThan(0);
     expect(pendingForever.calls.some((call) => call.url.endsWith('/results'))).toBe(false);
@@ -1120,8 +1111,36 @@ function chatFetch(content: unknown) {
 }
 
 describe('SarvamNoteSynthesizer', () => {
-  it('calls /v2/chat/completions with bearer auth and the exact model payload, then maps the JSON reply', async () => {
-    const { fetchImpl, calls } = chatFetch(JSON.stringify(VALID_REPLY));
+  it('calls /v2/chat/completions with bearer auth and the exact Markdown payload, then maps the Markdown reply', async () => {
+    const markdownReply = [
+      '# कलन के नोट्स',
+      '',
+      '## Overview',
+      '',
+      'व्युत्पन्न और चेन रूल की व्याख्या।',
+      '',
+      '## Key Takeaways',
+      '',
+      '- **Derivative:** यह परिवर्तन की दर है।',
+      '',
+      '## Timeline',
+      '',
+      '- **[00:20]** चेन रूल को तीन चरणों में समझाया गया।',
+      '',
+      '## Review Questions',
+      '',
+      '1. व्युत्पन्न क्या है?',
+      '',
+      '## Concepts',
+      '',
+      '- derivative',
+      '- chain rule',
+      '',
+      '## Flashcards',
+      '',
+      '- Q: चेन रूल कैसे लागू करें? | A: बाहरी और भीतरी फलन के अवकलज गुणा करें। | T: 00:20',
+    ].join('\n');
+    const { fetchImpl, calls } = chatFetch(markdownReply);
     const synthesizer = new SarvamNoteSynthesizer({ apiKey: ` ${API_KEY} `, fetchImpl });
     expect(synthesizer.provider).toBe('sarvam-105b');
 
@@ -1138,64 +1157,86 @@ describe('SarvamNoteSynthesizer', () => {
 
     const body = calls[0].body as {
       model: string;
-      reasoning_effort: null;
+      reasoning_effort: string;
       temperature: number;
       max_tokens: number;
       messages: Array<{ role: string; content: string }>;
     };
     expect(body.model).toBe('sarvam-105b');
     expect(SARVAM_NOTE_MODEL).toBe('sarvam-105b');
-    expect(body.reasoning_effort).toBeNull();
+    expect(body.reasoning_effort).toBe('none');
     expect(Object.prototype.hasOwnProperty.call(body, 'reasoning_effort')).toBe(true);
-    expect(body.temperature).toBe(0.4);
-    expect(body.max_tokens).toBe(4096);
+    expect(body.temperature).toBe(0.35);
+    expect(body.max_tokens).toBe(8192);
     expect(body.messages).toHaveLength(2);
     expect(body.messages.map((message) => message.role)).toEqual(['system', 'user']);
     expect(body.messages[0].content).toBe(SARVAM_SYSTEM_PROMPT);
-    for (const phrase of ['JSON', 'contentMarkdown', 'en-IN', 'Overview', 'Key Takeaways', 'Timeline', 'Visual Snapshots', 'Review Questions', 'Session Stats', '3 to 5 reviewQuestions', '"concepts"', '"quiz"', 'timestampSec']) {
+    for (const phrase of [
+      'Markdown',
+      '## Overview',
+      '## Key Takeaways',
+      '## Timeline',
+      '## Review Questions',
+      '## Concepts',
+      '## Flashcards',
+      'en-IN',
+      'MM:SS',
+      'Do NOT output JSON',
+      '3 to 5',
+      '4 to 7',
+      '5 to 10',
+    ]) {
       expect(body.messages[0].content).toContain(phrase);
     }
 
-    const payload = JSON.parse(body.messages[1].content);
-    expect(payload.video).toEqual({
-      title: METADATA.title,
-      channel: METADATA.channel,
-      playlistTitle: PLAYLIST.title,
-      duration: METADATA.duration,
-    });
-    expect(payload.session).toEqual({
-      id: input.session.id,
-      noteLanguage: 'hi-IN',
-      transcriptMode: 'translate',
-      detectedLanguage: 'hi-IN',
-      bufferedSeconds: 32,
-      chunkCount: 3,
-    });
-    expect(payload.transcript).toEqual([
-      { id: 'seg_1', startTime: 5, endTime: 8, text: 'The derivative measures how a function changes.' },
-      { id: 'seg_2', startTime: 20, endTime: 24, text: 'Look at this slide: the chain rule in three steps.' },
-    ]);
-    expect(payload.keptMoments).toEqual(input.kept);
-    expect(payload.skippedCount).toBe(2);
-    expect(payload.slides).toEqual(input.visionResults);
-    expect(payload.frames).toEqual([{ id: 'f1', timestamp: 21.5 }]);
-    expect(payload.generatedAt).toBe('2026-01-01T00:10:00.000Z');
+    expect(body.messages[1].content).toBe(
+      [
+        'Target language: hi-IN',
+        'Title: Derivatives Explained: Chain Rule & Limits',
+        'Channel: Math Without Fear',
+        'Playlist: Calculus Foundations',
+        'Spoken language: hi-IN',
+        '',
+        'Transcript:',
+        '[00:05] The derivative measures how a function changes.',
+        '[00:20] Look at this slide: the chain rule in three steps.',
+      ].join('\n'),
+    );
     expect(body.messages[1].content).not.toContain('data:image');
     expect(body.messages[1].content).not.toContain('base64');
 
     expect(draft).toEqual({
       title: 'कलन के नोट्स',
-      contentMarkdown: VALID_REPLY.contentMarkdown,
+      contentMarkdown: [
+        '# कलन के नोट्स',
+        '',
+        '## Overview',
+        '',
+        'व्युत्पन्न और चेन रूल की व्याख्या।',
+        '',
+        '## Key Takeaways',
+        '',
+        '- **Derivative:** यह परिवर्तन की दर है।',
+        '',
+        '## Timeline',
+        '',
+        '- **[00:20]** चेन रूल को तीन चरणों में समझाया गया।',
+        '',
+        '## Review Questions',
+        '',
+        '1. व्युत्पन्न क्या है?',
+      ].join('\n'),
       timelineEntries: [
-        { startTime: 20, endTime: 24, takeaway: 'चेन रूल को तीन चरणों में समझाया गया।', frameId: 'f1' },
-        { startTime: 30, endTime: 30, takeaway: 'दूसरा बिंदु।', frameId: null },
+        { startTime: 20, endTime: 20, takeaway: 'चेन रूल को तीन चरणों में समझाया गया।', frameId: null },
       ],
-      reviewQuestions: VALID_REPLY.reviewQuestions,
-      concepts: ['derivative', 'chain rule', 'limits', 'function', 'three steps'],
+      reviewQuestions: [{ question: 'व्युत्पन्न क्या है?', timestamp: null }],
+      concepts: ['derivative', 'chain rule'],
       quiz: [
-        { question: 'व्युत्पन्न क्या है?', answer: 'यह परिवर्तन की दर है।', timestampSec: 5 },
-        { question: 'चेन रूल कैसे लागू करें?', answer: '', timestampSec: 0 },
-        { question: 'स्ट्रिंग प्रश्न?', answer: '', timestampSec: null },
+        {
+          question: 'चेन रूल कैसे लागू करें?',
+          answer: 'बाहरी और भीतरी फलन के अवकलज गुणा करें।',
+          timestampSec: 20,
+        },
       ],
       language: 'hi-IN',
       translationSource: 'sarvam-105b',
@@ -1228,21 +1269,18 @@ describe('SarvamNoteSynthesizer', () => {
     expect(extractAssistantContent(null)).toBe('');
   });
 
-  it('falls back to prose-as-markdown with mock timeline/review questions when the reply is not JSON', async () => {
+  it('parses prose Markdown replies without inventing structured fields', async () => {
     const content = '## Overview\n\nHere are your notes without any JSON wrapper.\n\n- Point one\n- Point two';
     const { fetchImpl } = chatFetch(content);
     const input = baseSynthInput();
     const draft = await new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl }).synthesize(input);
-    const mock = buildMockNoteDraft(input);
 
     expect(draft.title).toBe(METADATA.title);
     expect(draft.contentMarkdown).toBe(content);
-    expect(draft.timelineEntries).toEqual(mock.timelineEntries);
-    expect(draft.reviewQuestions).toEqual(mock.reviewQuestions);
-    expect(draft.concepts).toEqual(mock.concepts);
-    expect(draft.quiz).toEqual(mock.quiz);
-    expect(draft.concepts?.length ?? 0).toBeGreaterThanOrEqual(4);
-    expect(draft.quiz?.length ?? 0).toBeGreaterThanOrEqual(3);
+    expect(draft.timelineEntries).toEqual([]);
+    expect(draft.reviewQuestions).toEqual([]);
+    expect(draft.concepts).toEqual([]);
+    expect(draft.quiz).toEqual([]);
     expect(draft.language).toBe('hi-IN');
     expect(draft.translationSource).toBe('sarvam-105b');
 
@@ -1250,15 +1288,15 @@ describe('SarvamNoteSynthesizer', () => {
     const broken = parseSynthesizerReply('Not JSON {broken} but still {more broken', input);
     expect(broken.parsed).toBe(false);
     expect(broken.draft.contentMarkdown).toBe('Not JSON {broken} but still {more broken');
-    expect(broken.draft.reviewQuestions).toEqual(mock.reviewQuestions);
-    expect(broken.draft.concepts).toEqual(mock.concepts);
-    expect(broken.draft.quiz).toEqual(mock.quiz);
+    expect(broken.draft.reviewQuestions).toEqual([]);
+    expect(broken.draft.concepts).toEqual([]);
+    expect(broken.draft.quiz).toEqual([]);
 
-    // Empty reply still produces a usable draft.
+    // Empty reply parses to an empty draft (the adapter rejects it before returning).
     const empty = parseSynthesizerReply('', input);
     expect(empty.parsed).toBe(false);
     expect(empty.draft.title).toBe(METADATA.title);
-    expect(empty.draft.contentMarkdown).toBe(mock.contentMarkdown);
+    expect(empty.draft.contentMarkdown).toBe('');
   });
 
   it('sanitizes timeline entries and review questions (finite times, non-empty text, string|null frameId)', () => {
@@ -1340,14 +1378,23 @@ describe('SarvamNoteSynthesizer', () => {
     ]);
   });
 
-  it('keeps sanitized arrays empty for parsed JSON, fills missing title/content, and defaults the language to en-IN', async () => {
-    const { fetchImpl } = chatFetch(JSON.stringify({ title: '', contentMarkdown: '' }));
+  it('throws on an empty note, fills a missing title, defaults the language to en-IN, and keeps sanitized arrays empty', async () => {
     const input = baseSynthInput({ session: makeSession() });
-    const draft = await new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl }).synthesize(input);
-    const mock = buildMockNoteDraft(input);
 
-    expect(draft.title).toBe(mock.title);
-    expect(draft.contentMarkdown).toBe(mock.contentMarkdown);
+    const empty = chatFetch(JSON.stringify({ title: '', contentMarkdown: '' }));
+    const error = await new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl: empty.fetchImpl })
+      .synthesize(input)
+      .catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(SarvamApiError);
+    expect(error).toMatchObject({ status: 0, retryable: true });
+    expect(String((error as Error).message)).toContain('empty note');
+    // Non-empty JSON with empty contentMarkdown is rejected without a second call.
+    expect(empty.calls).toHaveLength(1);
+
+    const valid = chatFetch(JSON.stringify({ title: '', contentMarkdown: '# T' }));
+    const draft = await new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl: valid.fetchImpl }).synthesize(input);
+    expect(draft.title).toBe(METADATA.title);
+    expect(draft.contentMarkdown).toBe('# T');
     expect(draft.timelineEntries).toEqual([]);
     expect(draft.reviewQuestions).toEqual([]);
     expect(draft.language).toBe('en-IN');
@@ -1403,7 +1450,7 @@ describe('SarvamNoteSynthesizer', () => {
     expect(charCapped.frames).toEqual([{ id: 'f1', timestamp: 21.5 }]);
   });
 
-  it('throws SarvamApiError on HTTP errors without falling back', async () => {
+  it('throws SarvamApiError on HTTP errors without falling back, retrying only retryable statuses', async () => {
     for (const [status, retryable] of [
       [500, true],
       [429, true],
@@ -1411,17 +1458,19 @@ describe('SarvamNoteSynthesizer', () => {
       [400, false],
     ] as const) {
       const { fetchImpl, calls } = createFetch(() => new Response(`error ${status}`, { status }));
-      const synthesizer = new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl });
+      const synthesizer = new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl, retryBaseDelayMs: 0 });
       const error = await synthesizer.synthesize(baseSynthInput()).catch((err: unknown) => err);
       expect(error).toBeInstanceOf(SarvamApiError);
       expect(error).toMatchObject({ status, retryable });
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(retryable ? 3 : 1);
     }
 
     const network = (async () => {
       throw new TypeError('offline');
     }) as typeof fetch;
-    await expect(new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl: network }).synthesize(baseSynthInput())).rejects.toMatchObject({
+    await expect(
+      new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl: network, retryBaseDelayMs: 0 }).synthesize(baseSynthInput()),
+    ).rejects.toMatchObject({
       name: 'SarvamApiError',
       status: 0,
       retryable: true,
@@ -1461,14 +1510,21 @@ describe('adapter factories', () => {
     });
   });
 
-  it('createAdaptersForSettings uses mocks for empty/blank keys and real Sarvam adapters for a non-empty key', () => {
+  it('createAdaptersForSettings always returns real Sarvam adapters, routing blank keys through the proxy', () => {
     for (const key of ['', '   ', '\n\t']) {
       const adapters = createAdaptersForSettings(key);
-      expect(adapters.transcriber.provider).toBe('mock-transcriber');
-      expect(adapters.momentFilter.provider).toBe('mock-moment-filter');
-      expect(adapters.vision.provider).toBe('mock-vision');
-      expect(adapters.synthesizer.provider).toBe('mock-note-synthesizer');
-      expect(adapters.translator).toBeInstanceOf(MockTranslator);
+      expect(adapters.transcriber).toBeInstanceOf(SarvamTranscriber);
+      expect(adapters.momentFilter).toBeInstanceOf(SarvamMomentFilter);
+      expect(adapters.vision).toBeInstanceOf(SarvamVision);
+      expect(adapters.synthesizer).toBeInstanceOf(SarvamNoteSynthesizer);
+      expect(adapters.translator).toBeInstanceOf(SarvamTranslator);
+      expect({
+        transcriber: adapters.transcriber.provider,
+        momentFilter: adapters.momentFilter.provider,
+        vision: adapters.vision.provider,
+        synthesizer: adapters.synthesizer.provider,
+        translator: adapters.translator.provider,
+      }).toEqual(SARVAM_ADAPTER_PROVIDERS);
     }
 
     const real = createAdaptersForSettings(`  ${API_KEY}  `);
@@ -1483,13 +1539,7 @@ describe('adapter factories', () => {
       vision: real.vision.provider,
       synthesizer: real.synthesizer.provider,
       translator: real.translator.provider,
-    }).toEqual({
-      transcriber: 'sarvam-saaras-v4',
-      momentFilter: 'sarvam-prism',
-      vision: 'sarvam-doc-ai',
-      synthesizer: 'sarvam-105b',
-      translator: 'sarvam-translate',
-    });
+    }).toEqual(SARVAM_ADAPTER_PROVIDERS);
     expect(SARVAM_ADAPTER_PROVIDERS).toEqual({
       transcriber: 'sarvam-saaras-v4',
       momentFilter: 'sarvam-prism',

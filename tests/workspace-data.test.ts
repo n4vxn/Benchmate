@@ -123,7 +123,7 @@ describe('seedDemoLibrary', () => {
 });
 
 describe('loadSessionBundle (saved demo note)', () => {
-  it('returns sections, summary, takeaways, quiz answers, slides and a kept/skipped transcript', async () => {
+  it('returns sections, summary, takeaways, quiz answers, slides and a kept transcript', async () => {
     const lib = await seededLibrary();
     const agents = lib.playlists.find((group) => group.playlist.title === 'Agentic AI Foundations');
     const first = agents?.sessions[0];
@@ -171,24 +171,21 @@ describe('loadSessionBundle (saved demo note)', () => {
       expect(takeaway).toMatch(/^\[\d{2}:\d{2}\]/);
     }
 
-    // Slides paired with vision results.
+    // Slides are paired with their saved frames; vision results are not reloaded here.
     expect(bundle.slides).toHaveLength(5);
     for (const slide of bundle.slides) {
-      expect(slide.vision).not.toBeNull();
-      expect(slide.vision?.frameId).toBe(slide.frame.id);
-      expect(slide.vision?.extractedText).toContain('[Mock OCR]');
-      expect(slide.vision?.extractedText.length).toBeGreaterThan(20);
+      expect(slide.vision).toBeNull();
+      expect(slide.frame.id).toBeTruthy();
     }
 
-    // Transcript + decisions.
+    // Transcript from cached chunk segments (no moment decisions are persisted).
     expect(bundle.transcriptSegments.length).toBeGreaterThan(0);
     expect(bundle.transcript.length).toBe(bundle.transcriptSegments.length);
-    expect(bundle.keptCount).toBeGreaterThan(0);
-    expect(bundle.keptCount + bundle.skippedCount).toBe(bundle.transcript.length);
-    expect(bundle.skippedCount).toBeGreaterThan(0);
+    expect(bundle.keptCount).toBe(bundle.transcript.length);
+    expect(bundle.skippedCount).toBe(0);
     for (const entry of bundle.transcript) {
-      if (entry.kept) expect(entry.skipReason).toBeUndefined();
-      else expect(entry.skipReason).toBeTruthy();
+      expect(entry.kept).toBe(true);
+      expect(entry.skipReason).toBeUndefined();
       expect(entry.endTime).toBeGreaterThanOrEqual(entry.startTime);
     }
     expect(bundle.transcript.every((entry, index) => entry.id === bundle.transcriptSegments[index].id)).toBe(true);
@@ -252,8 +249,8 @@ async function storeSyntheticChunks(sessionId: string, videoId: string, count: n
   await recomputeSessionStats(sessionId, { touch: false });
 }
 
-describe('loadSessionBundle (ephemeral preview path)', () => {
-  it('generates an unsaved preview note for a session with chunks and no saved note', async () => {
+describe('loadSessionBundle (storage-only, no preview note)', () => {
+  it('returns a storage-only bundle with no preview note for a session with chunks and no saved note', async () => {
     const video = previewMetadata(
       'prev1Demo01',
       'Preview Session on Compiler Pipelines',
@@ -270,21 +267,13 @@ describe('loadSessionBundle (ephemeral preview path)', () => {
 
     expect(bundle.savedNote).toBeNull();
     expect(bundle.notes).toEqual([]);
-    expect(bundle.isPreviewNote).toBe(true);
-    expect(bundle.note).not.toBeNull();
-    expect(bundle.note?.source).toBe('preview');
-    expect(bundle.note?.version).toBeNull();
-    expect(bundle.note?.provider).toBe('mock-note-synthesizer');
-    expect(bundle.note?.title).toBe('Preview Session on Compiler Pipelines');
-    expect(bundle.note?.generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(bundle.note?.frameIds).toEqual([]);
-    expect(bundle.quiz.length).toBeGreaterThan(0);
-    expect(bundle.quiz.every((card) => card.answer.length > 0)).toBe(true);
+    expect(bundle.isPreviewNote).toBe(false);
+    expect(bundle.note).toBeNull();
+    expect(bundle.quiz).toEqual([]);
 
-    expect(bundle.sections.length).toBeGreaterThan(0);
-    expect(bundle.sections.map((section) => section.title)).toContain('Overview');
-    expect(bundle.summaryMarkdown).toContain('## Overview');
-    expect(bundle.keyTakeaways.length).toBeGreaterThan(0);
+    expect(bundle.sections).toEqual([]);
+    expect(bundle.summaryMarkdown).toBe('');
+    expect(bundle.keyTakeaways).toEqual([]);
 
     expect(bundle.chunkCount).toBe(12);
     expect(bundle.chunks).toHaveLength(12);
@@ -292,19 +281,20 @@ describe('loadSessionBundle (ephemeral preview path)', () => {
     expect(bundle.totalDurationSeconds).toBe(24);
     expect(bundle.slides).toEqual([]);
     expect(bundle.frames).toEqual([]);
-    expect(bundle.keptCount).toBeGreaterThan(0);
-    expect(bundle.keptCount + bundle.skippedCount).toBe(bundle.transcript.length);
-    expect(bundle.transcript.length).toBeGreaterThan(0);
+    expect(bundle.transcript).toEqual([]);
+    expect(bundle.transcriptSegments).toEqual([]);
+    expect(bundle.keptCount).toBe(0);
+    expect(bundle.skippedCount).toBe(0);
 
     // Nothing was persisted as a saved note.
     const lib = await getLibraryData();
     const item = lib.standalone.find((entry) => entry.id === sessionId);
     expect(item?.noteCount).toBe(0);
     expect(item?.latestNoteVersion).toBeNull();
-    // And the second load is still a preview with the same real timestamps.
+    // And the second load is still storage-only with the same empty transcript.
     const second = requireBundle(await loadSessionBundle(sessionId));
-    expect(second.note?.source).toBe('preview');
-    expect(second.transcript.map((entry) => entry.startTime)).toEqual(bundle.transcript.map((entry) => entry.startTime));
+    expect(second.note).toBeNull();
+    expect(second.transcript).toEqual(bundle.transcript);
   });
 
   it('handles a session with zero chunks and no note gracefully', async () => {
@@ -554,9 +544,13 @@ describe('local chat stub', () => {
       expect(citation.label).toMatch(/^\d{2}:\d{2}$/);
       expect(seenLabels.has(citation.label)).toBe(false);
       seenLabels.add(citation.label);
-      const matched = bundle.transcript.some(
-        (entry) => Math.abs(entry.startTime - (citation.startTime ?? -1)) < 0.01 && entry.kept,
-      );
+      const matched =
+        bundle.transcript.some(
+          (entry) => Math.abs(entry.startTime - (citation.startTime ?? -1)) < 0.01 && entry.kept,
+        ) ||
+        (bundle.note?.timelineEntries ?? []).some(
+          (entry) => Math.abs(entry.startTime - (citation.startTime ?? -1)) < 0.01,
+        );
       expect(matched).toBe(true);
     }
 

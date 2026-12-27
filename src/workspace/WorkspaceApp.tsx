@@ -314,11 +314,12 @@ export function WorkspaceApp() {
     if (!previous) return;
 
     const sameSession = previous.sessionId !== null && previous.sessionId === next.sessionId;
+    const sessionChanged = previous.sessionId !== next.sessionId;
     const notesBumped =
       sameSession &&
       (previous.noteCount !== next.noteCount || previous.latestNoteVersion !== next.latestNoteVersion);
     const justSaved = sameSession && previous.state !== 'SAVED' && next.state === 'SAVED';
-    if (!notesBumped && !justSaved) return;
+    if (!sessionChanged && !notesBumped && !justSaved) return;
 
     void reloadLibrary();
     if (activeSessionId && next.sessionId === activeSessionId) void reloadBundle();
@@ -361,13 +362,15 @@ export function WorkspaceApp() {
     const tabId = engineSnapshot?.runtime.activeTabId;
     if (tabId === null || tabId === undefined) return;
     try {
-      const response = await sendBackgroundCommand<void>({
+      const response = await sendBackgroundCommand<EngineSnapshot>({
         target: 'background',
         type: 'STOP_LISTENING',
         tabId,
       });
       if (!response.ok) {
         toast.error(response.message || 'Could not stop the live recording.');
+      } else if (response.data) {
+        setEngineSnapshot(response.data);
       }
     } catch (error) {
       toast.error(errorMessage(error) || 'Could not stop the live recording.');
