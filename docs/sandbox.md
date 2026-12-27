@@ -100,9 +100,10 @@ Notes:
    listed under **Videos**; open it to read the transcript, generated notes, quiz
    and captured slide frames. **← Back to TubeLab** returns to the dummy site and
    unmounts the workspace.
-8. Switching to another clip or going back to Home flushes the current capture,
-   exactly like leaving a video on any generic website. Press *Start Listening*
-   again on the next clip.
+8. Switching to another clip keeps the same capture stream alive and flushes the
+   previous session into a draft, exactly like switching videos on YouTube; the
+   new clip's session is armed and starts recording when you press play. Going
+   back to Home ends the capture and flushes the session.
 
 The panel footer and the TubeLab header tell you which adapter mode is active
 ("Local mock AI" vs "Sarvam AI · key and notes stay on this device").
@@ -116,7 +117,7 @@ The panel footer and the TubeLab header tell you which adapter mode is active
 | Side panel UI | `src/sidepanel/App.tsx` (`App`) + `useSidepanel` | Mounted unchanged inside the drawer; styles from `src/index.css` + `sidepanel.css` |
 | Workspace UI | `src/workspace/WorkspaceApp.tsx` (`WorkspaceApp`) | Mounted lazily in a fixed overlay; its own hash router drives `#/library`, `#/session/<id>`, `#/graph`, `#/chat`, `#/review`, `#/settings` |
 | Capture engine | `src/offscreen/index.ts` + `src/offscreen/audio-recorder.ts` (`AudioCaptureController`) | Imported for its side effect: registers its real `chrome.runtime.onMessage` listener and records with real `MediaRecorder` |
-| Background engine | `src/background/engine.ts` (`new Engine(); await engine.init()`) | Wired with the same thin listeners as `src/background/index.ts` (which is *not* imported — it would create a second engine) |
+| Background engine | `src/background/engine.ts` (`new Engine(); await engine.init()`) | Wired through the shared `src/background/wiring.ts` used by both `src/background/index.ts` and `src/sandbox/runtime.ts` (the service worker entry is *not* imported — it would create a second engine) |
 | Content observer | `src/content/observers/generic.ts` (`GenericObserver`) + `src/content/frame.ts` (`captureVideoFrame`) | Runs against the dummy page's real DOM `<video>`; `location.href` is faked to the `tubelab.demo` URL |
 | Storage | `src/storage/*` (IndexedDB `ambient-notes-db`), `src/shared/settings.ts` | Untouched — notes, sessions, chunks, frames, settings and chat are real IndexedDB / `chrome.storage.local` data |
 | Adapters | `src/adapters/*` | Untouched — mock adapters when no key, real Sarvam HTTP calls when a key is saved |
@@ -157,9 +158,11 @@ Everything else is a thin browser-API shim in `src/sandbox/shim/`:
                                           └─▶ MediaStreamAudioDestinationNode ─▶ MediaStream
   ```
 
-  The recorder records whatever is actually playing in the dummy player. When
-  the clip changes or unmounts, the graph is torn down; the next
-  *Start Listening* builds a fresh destination for the new `<video>`.
+  The recorder records whatever is actually playing in the dummy player.
+  Switching clips keeps the destination stream alive and only swaps the audio
+  source node to the new `<video>`, matching Chrome's `tabCapture` behavior on
+  YouTube. Going back to Home or stopping capture tears the graph down; the next
+  *Start Listening* builds a fresh destination.
 - **`shim/bridge.ts`** holds the fake tab state (URL, title, playing, current
   video) shared between the host and the shim.
 - **`content-bridge.ts`** instantiates the real `GenericObserver` with
@@ -170,10 +173,10 @@ Everything else is a thin browser-API shim in `src/sandbox/shim/`:
   `GET_CONTENT_STATE`, `SET_OBSERVING` (starts/stops the observer) and
   `CAPTURE_FRAME_REQUEST` (real `captureVideoFrame`).
 - **`runtime.ts`** is the bootstrap: imports the real offscreen entry, creates
-  and initialises the real `Engine`, wires `onMessage` (background commands and
-  content/offscreen events), debounced `storage.onChanged` → settings reload,
-  and `tabs.onRemoved/onActivated/onUpdated` → `handleTabRemoved` /
-  `handleTabActivated` / `handleTabUrlChanged` / `handleTabAudibleChanged`.
+  and initialises the real `Engine`, and attaches the shared
+  `src/background/wiring.ts` (the same message, settings and tab listeners as
+  the extension service worker). TubeLab watch URLs are treated like YouTube
+  video pages so the content bridge owns video switches.
 - **`SandboxRoot.tsx` + `components/*`** are the dummy TubeLab host: fake
   browser bar, home, watch page, drawer (real `<App />`), workspace overlay
   (real `<WorkspaceApp />`, lazy-loaded so its hash router is only created when
@@ -196,7 +199,8 @@ re-opens the dashboard directly, and `?watch=<slug>` deep-links a clip.
 `src/workspace/**`, `src/sidepanel/**`, `src/content/**`, `src/background/**`,
 `src/storage/**`, `src/shared/**`, `src/adapters/**`, `src/components/**` and
 `src/styles/**` are used exactly as shipped. Only `sandbox.html`,
-`src/sandbox/**`, `public/sandbox/**`, `scripts/fetch-sandbox-videos.py`,
+`src/sandbox/**`, `src/background/wiring.ts` (shared with the service worker),
+`public/sandbox/**`, `scripts/fetch-sandbox-videos.py`,
 `scripts/sandbox-server.mjs`, `docs/sandbox.md`, one input entry in
 `vite.config.ts` and two scripts in `package.json` were added.
 

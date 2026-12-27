@@ -1,12 +1,6 @@
-import { STORAGE_LOCAL_SETTINGS_KEY } from '../shared/constants';
-import {
-  isBackgroundCommand,
-  isOffscreenEventMessage,
-  isYouTubeEventMessage,
-} from '../shared/messaging';
-import type { BackgroundCommand, EngineSnapshot } from '../shared/types';
+import type { EngineSnapshot } from '../shared/types';
 import { Engine } from './engine';
-import { errorMessage } from './queue';
+import { attachEngineRuntime } from './wiring';
 
 /**
  * MV3 background service worker entry point.
@@ -75,108 +69,33 @@ chrome.runtime.onStartup.addListener(() => {
   configureSidePanel();
 });
 
-chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
-  if (isBackgroundCommand(message)) {
-    const command = message as BackgroundCommand;
-    const respond = (): void => {
-      void engine
-        .handleRuntimeMessage(command, sender)
-        .then((result) => sendResponse(result))
-        .catch((error: unknown) => {
-          console.error('[Ambient Notes] Command failed', command.type, error);
-          const failureResult = {
-            ok: false,
-            code: 'INTERNAL_ERROR',
-            message: errorMessage(error),
-          };
-          sendResponse(failureResult);
-        });
-    };
-
-    if (command.type === 'START_LISTENING' && !command.streamId && typeof command.tabId === 'number') {
-      const cached = pendingStreamIds.get(command.tabId);
-      if (cached) {
-        pendingStreamIds.delete(command.tabId);
-        (command as BackgroundCommand & { streamId?: string }).streamId = cached;
-        respond();
-        return true;
-      }
-      // The worker may have restarted between the toolbar click and Start
-      // Listening; recover the stream id cached in chrome.storage.session.
-      const key = `${PENDING_STREAM_PREFIX}${command.tabId}`;
-      void chrome.storage.session
-        ?.get(key)
-        .then((stored) => {
-          const streamId = stored?.[key];
-          if (typeof streamId === 'string' && streamId.length > 0) {
-            (command as BackgroundCommand & { streamId?: string }).streamId = streamId;
-            void chrome.storage.session?.remove(key).catch(() => undefined);
-          }
-        })
-        .catch(() => undefined)
-        .finally(() => respond());
-      return true;
+// Shared with the sandbox runtime so background wiring cannot drift between
+// the extension and the hosted simulation.
+attachEngineRuntime(engine, {
+  logPrefix: '[Ambient Notes]',
+  resolveStartListeningStreamId: (tabId) => {
+    const cached = pendingStreamIds.get(tabId);
+    if (cached) {
+      pendingStreamIds.delete(tabId);
+      return cached;
     }
-
-    respond();
-    return true; // async command response
-  }
-
-  if (isYouTubeEventMessage(message) || isOffscreenEventMessage(message)) {
-    // Content events and offscreen events are fire-and-forget; processing them
-    // should never throw back into the sender's message channel.
-    void engine.handleRuntimeMessage(message, sender).catch((error: unknown) => {
-      console.error('[Ambient Notes] Event handling failed', error);
-    });
-    return undefined;
-  }
-
-  return undefined;
-});
-
-/**
- * The workspace writes settings straight to chrome.storage.local. Debounce the
- * change event so a burst of writes (API key + defaults) applies once, then let
- * the engine reload settings/adapters without waiting for SETTINGS_UPDATED.
- */
-let settingsReloadTimer: ReturnType<typeof setTimeout> | null = null;
-if (chrome.storage?.onChanged?.addListener) {
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== 'local') return;
-    if (!changes || !(STORAGE_LOCAL_SETTINGS_KEY in changes)) return;
-    if (settingsReloadTimer !== null) clearTimeout(settingsReloadTimer);
-    settingsReloadTimer = setTimeout(() => {
-      settingsReloadTimer = null;
-      void engine.reloadSettingsFromStorage().catch((error: unknown) => {
-        console.error('[Ambient Notes] Settings reload failed', error);
-      });
-    }, 80);
-  });
-}
-
-chrome.tabs.onRemoved.addListener((tabId) => {
-  void engine.handleTabRemoved(tabId).catch((error: unknown) => {
-    console.error('[Ambient Notes] Tab removal handling failed', error);
-  });
-});
-
-chrome.tabs.onActivated.addListener(({ tabId }) => {
-  void engine.handleTabActivated(tabId).catch((error: unknown) => {
-    console.error('[Ambient Notes] Tab activation handling failed', error);
-  });
-});
-
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (typeof changeInfo.url === 'string') {
-    void engine.handleTabUrlChanged(tabId, changeInfo.url).catch((error: unknown) => {
-      console.error('[Ambient Notes] Tab URL handling failed', error);
-    });
-  }
-  if (typeof changeInfo.audible === 'boolean') {
-    void engine.handleTabAudibleChanged(tabId, changeInfo.audible, tab.active).catch((error: unknown) => {
-      console.error('[Ambient Notes] Tab audibility handling failed', error);
-    });
-  }
+    // The worker may have restarted between the toolbar click and Start
+    // Listening; recover the stream id cached in chrome.storage.session.
+    const session = chrome.storage.session;
+    if (!session) return undefined;
+    const key = `${PENDING_STREAM_PREFIX}${tabId}`;
+    return session
+      .get(key)
+      .then((stored) => {
+        const streamId = stored?.[key];
+        if (typeof streamId === 'string' && streamId.length > 0) {
+          void session.remove(key).catch(() => undefined);
+          return streamId;
+        }
+        return undefined;
+      })
+      .catch(() => undefined);
+  },
 });
 
 /** Re-exported only so consumers/tests can refer to command result shapes without importing the engine. */
