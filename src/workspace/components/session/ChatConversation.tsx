@@ -59,7 +59,6 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
 import { AiStatus } from '@/components/rare/ai-status';
-import { GlowOrb } from '@/components/rare/glow-orb';
 import { StreamingResponse } from '@/components/rare/streaming-response';
 import {
   ContextCards,
@@ -259,7 +258,6 @@ const userBubbleContentClass =
 const heroTitleClass =
   'font-serif text-[32px] leading-[1.08] font-medium tracking-[-0.02em] text-balance text-[var(--text-primary)] sm:text-[38px]';
 
-const ORB_COLORS = ['#f08a55', '#f6c177', '#e58aa4'];
 
 function AssistantAvatar({ thinking = false }: { thinking?: boolean }) {
   return (
@@ -929,15 +927,12 @@ export function ChatConversation({
                                         aria-live="polite"
                                         aria-label="Searching locally for an answer"
                                       >
-                                        <span className="session-thinking-orb inline-flex" aria-hidden="true">
-                                          <GlowOrb
-                                            size={36}
-                                            state={pendingStage === 'thinking' ? 'thinking' : 'speaking'}
-                                            colors={ORB_COLORS}
-                                            rim="#d95f33"
-                                            aria-hidden="true"
-                                          />
-                                        </span>
+                                        <Loader
+                                          variant="dot-matrix"
+                                          size={16}
+                                          label="Finding an answer"
+                                          className="shrink-0 text-[var(--accent)]"
+                                        />
                                         <AiStatus
                                           state={pendingStage}
                                           timer={false}

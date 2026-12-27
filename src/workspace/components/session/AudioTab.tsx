@@ -201,6 +201,20 @@ function MiniWaveformPlayer({ url, downloadName, autoPlay = false }: MiniWavefor
   );
 }
 
+const AUDIO_NOTE_INTROS: Record<string, (title: string) => string> = {
+  'en-IN': (t) => `Here is a quick audio summary of ${t}.`,
+  'hi-IN': (t) => `इस लेक्चर का त्वरित सारांश: ${t}।`,
+  'bn-IN': (t) => `এই লেকচারের সংক্ষিপ্ত সারসংক্ষেপ: ${t}।`,
+  'gu-IN': (t) => `આ લેક્ચરનો ટૂંકો સારાંશ: ${t}.`,
+  'kn-IN': (t) => `ಈ ಉಪನ್ಯಾಸದ ಸಂಕ್ಷಿಪ್ತ ಸಾರಾಂಶ: ${t}.`,
+  'ml-IN': (t) => `ഈ ലെക്ചറിന്റെ ചുരുക്കവിവരം: ${t}.`,
+  'mr-IN': (t) => `या लेक्चरचा थोडक्यात सारांश: ${t}.`,
+  'od-IN': (t) => `ଏହି ଲେକଚରର ସଂକ୍ଷିପ୍ତ ସାରାଂଶ: ${t}.`,
+  'pa-IN': (t) => `ਇਸ ਲੈਕਚਰ ਦਾ ਸੰਖੇਪ ਸਾਰ: ${t}।`,
+  'ta-IN': (t) => `இந்த விரிவுரையின் சுருக்கம்: ${t}.`,
+  'te-IN': (t) => `ఈ లెక్చర్ సంక్షిప్త సారాంశం: ${t}.`,
+};
+
 export interface AudioTabProps {
   bundle: SessionBundle;
 }
@@ -236,7 +250,10 @@ export function AudioTab({ bundle }: AudioTabProps) {
     if (!hasContent || loading) return;
     setLoading('note');
     try {
-      const next = await generateSpeechTrack(markdown.slice(0, 3500), voiceLang);
+      const introFn = AUDIO_NOTE_INTROS[voiceLang] ?? AUDIO_NOTE_INTROS['en-IN'];
+      const intro = introFn(title);
+      const speechInput = `${intro}\n\n${markdown.slice(0, 3400)}`;
+      const next = await generateSpeechTrack(speechInput, voiceLang);
       noteTrack?.dispose();
       setNoteTrack({ url: next.url, dispose: next.dispose });
     } catch (error) {
@@ -244,7 +261,7 @@ export function AudioTab({ bundle }: AudioTabProps) {
     } finally {
       setLoading(null);
     }
-  }, [hasContent, loading, markdown, noteTrack, voiceLang]);
+  }, [hasContent, loading, markdown, noteTrack, title, voiceLang]);
 
   const handleGeneratePodcast = useCallback(async () => {
     if (!hasContent || loading) return;

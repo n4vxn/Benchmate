@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Microphone,
   NotePencil,
+  Play,
   Tag,
   Translate,
   YoutubeLogo,
@@ -22,7 +23,7 @@ import { formatTimestamp } from '../../../shared/format';
 import { sendBackgroundCommand } from '../../../shared/messaging';
 import { TRANSCRIPT_MODE_OPTIONS, languageLabel } from '../../../shared/settings';
 import type { EngineSnapshot, TranscriptMode } from '../../../shared/types';
-import { compactSourceUrl, hostnameLabel, isSafeHttpUrl } from '../../../shared/ui-utils';
+import { hostnameLabel, isSafeHttpUrl } from '../../../shared/ui-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -165,13 +166,36 @@ export function SourcePane({
   const canExpand = summary.length > 200;
   const summaryClipped = hasSummary && !summaryExpanded && canExpand;
 
-  const keptCount = transcript.reduce((total, entry) => total + (entry.kept ? 1 : 0), 0);
-  const skippedCount = transcript.length - keptCount;
+  // Resume timestamp: furthest watched position (or last transcript end / buffered seconds).
+  const maxWatchedEnd = (session.watchedRanges ?? []).reduce(
+    (max, range) => (Array.isArray(range) && typeof range[1] === 'number' ? Math.max(max, range[1]) : max),
+    0,
+  );
+  const lastTranscriptEnd = transcript.reduce(
+    (max, entry) => (typeof entry.endTime === 'number' ? Math.max(max, entry.endTime) : max),
+    0,
+  );
+  const resumeSeconds = Math.max(0, Math.floor(Math.max(maxWatchedEnd, lastTranscriptEnd, session.totalBufferedSeconds || 0)));
+  const resumeUrl = (() => {
+    if (!safeUrl) return null;
+    if (resumeSeconds <= 0) return safeUrl;
+    try {
+      const parsed = new URL(safeUrl);
+      if (parsed.hostname.includes('youtube.com') || parsed.hostname.includes('youtu.be')) {
+        parsed.searchParams.set('t', `${resumeSeconds}s`);
+        return parsed.toString();
+      }
+    } catch {
+      /* fallback to original URL */
+    }
+    return safeUrl;
+  })();
 
   return (
     <section className="session-pane session-source" aria-label="Source video and transcript">
       <div className="session-source__inner">
         <header className="session-source__header">
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <Item
             size="xs"
             className="w-fit max-w-full flex-nowrap items-center gap-2.5 rounded-none border-0 p-0 hover:bg-transparent"
@@ -182,40 +206,49 @@ export function SourcePane({
             >
               <YoutubeLogo size={16} weight="duotone" className="size-4" aria-hidden="true" />
             </ItemMedia>
-            <ItemContent className="min-w-0 flex-row flex-wrap items-center !gap-x-2 !gap-y-1">
-              <span className="text-[13.5px] leading-[1.4] font-semibold text-[var(--text-primary)]">
-                {host}
-              </span>
-              <span className="text-[13px] text-[var(--text-tertiary)]" aria-hidden="true">
-                ·
-              </span>
-              <span
-                className="max-w-[260px] truncate text-[13.5px] leading-[1.4] font-medium text-[var(--text-secondary)] max-[1050px]:max-w-[180px]"
-                title={channel}
-              >
-                {channel}
-              </span>
+            <ItemContent className="min-w-0 flex-row items-center !gap-x-1.5">
               {safeUrl ? (
-                <Button
-                  asChild
-                  variant="link"
-                  size="xs"
-                  className="h-auto max-w-full min-w-0 gap-1 p-0 text-[12.5px] font-medium text-[var(--text-tertiary)] underline-offset-[3px] hover:text-[var(--text-primary)] hover:underline"
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`${channel} — open original video`}
+                  aria-label={`Open ${channel} video on ${host}`}
+                  className="inline-flex min-w-0 items-center gap-1 text-[13px] leading-[1.4] font-medium text-[var(--text-secondary)] underline-offset-[3px] hover:text-[var(--text-primary)] hover:underline"
                 >
-                  <a
-                    href={safeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={safeUrl}
-                    aria-label={`Open original video on ${host}`}
-                  >
-                    <span className="min-w-0 truncate">{compactSourceUrl(safeUrl)}</span>
-                    <ArrowSquareOut size={13} className="size-[13px] shrink-0" aria-hidden="true" />
-                  </a>
-                </Button>
-              ) : null}
+                  <span className="max-w-[240px] truncate max-[1050px]:max-w-[160px]">{channel}</span>
+                  <ArrowSquareOut size={12} className="size-3 shrink-0 opacity-65" aria-hidden="true" />
+                </a>
+              ) : (
+                <span
+                  className="max-w-[240px] truncate text-[13px] leading-[1.4] font-medium text-[var(--text-secondary)] max-[1050px]:max-w-[160px]"
+                  title={channel}
+                >
+                  {channel}
+                </span>
+              )}
             </ItemContent>
           </Item>
+
+          {resumeUrl ? (
+            <Button
+              asChild
+              size="sm"
+              className="h-8 shrink-0 gap-1.5 rounded-full bg-[var(--action-primary)] px-3.5 text-[12px] font-medium text-white shadow-none hover:opacity-90"
+            >
+              <a
+                href={resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={resumeSeconds > 0 ? `Resume video from ${formatTimestamp(resumeSeconds)}` : 'Open video to resume listening'}
+                aria-label={resumeSeconds > 0 ? `Resume from ${formatTimestamp(resumeSeconds)}` : 'Resume video'}
+              >
+                <Play size={12} weight="fill" className="size-3" aria-hidden="true" />
+                <span>{resumeSeconds > 0 ? `Resume · ${formatTimestamp(resumeSeconds)}` : 'Resume'}</span>
+              </a>
+            </Button>
+          ) : null}
+          </div>
 
           <h1 className="session-source__title">{session.title || 'Untitled session'}</h1>
 
@@ -455,11 +488,6 @@ export function SourcePane({
             <h2 className="session-transcript__title">
               <TextReveal as="span" text="Transcript" stagger={0.025} blur={6} />
             </h2>
-            {transcript.length > 0 ? (
-              <span className="session-transcript__count">
-                {keptCount} kept · {skippedCount} skipped
-              </span>
-            ) : null}
           </div>
 
           {transcript.length > 0 ? (

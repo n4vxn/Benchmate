@@ -29,7 +29,6 @@ import {
 } from '@/components/ui/message-scroller';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  AgentAvatar,
   ContextCards,
   PixelLoadingState,
   PromptBar,
@@ -169,7 +168,11 @@ function UserAvatar() {
 function AssistantAvatar({ thinking = false }: { thinking?: boolean }) {
   return (
     <MessageAvatar className="mt-0.5 size-7 min-w-0 self-start group-has-data-[slot=message-footer]/message:translate-y-0">
-      <AgentAvatar name="Benchmate" size={28} thinking={thinking} />
+      <img
+        src="/icons/icon32.png"
+        alt="Benchmate"
+        className={`size-6 shrink-0 rounded-[6px]${thinking ? ' opacity-80' : ''}`}
+      />
     </MessageAvatar>
   );
 }

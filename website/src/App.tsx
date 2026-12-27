@@ -265,6 +265,31 @@ export function App() {
           </div>
         </section>
 
+        {/* Silent Autoplay Hero Product Video inside constant MacBook chrome */}
+        <section aria-label="Benchmate demo video" className="pb-10 sm:pb-12 lg:pb-14">
+          <div className="mx-auto max-w-[1080px] px-3 sm:px-6">
+            <div className="overflow-hidden rounded-2xl border border-[#e6e3dc] bg-white shadow-[0_24px_64px_rgba(28,27,24,0.10)]">
+              <div className="flex items-center border-b border-[#e6e3dc] bg-[#f5f4ef] px-4 py-2.5">
+                <div className="flex gap-2" aria-hidden="true">
+                  <span className="size-3 rounded-full bg-[#ff5f57]" />
+                  <span className="size-3 rounded-full bg-[#febc2e]" />
+                  <span className="size-3 rounded-full bg-[#28c840]" />
+                </div>
+              </div>
+              <video
+                src="./benchmate-landing.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                className="block w-full bg-[#0f0f0f]"
+                style={{ aspectRatio: '1920 / 1036' }}
+              />
+            </div>
+          </div>
+        </section>
+
         {/* 1:1 Interactive Replica of Benchmate (Workspace + Live Side Panel) */}
         <section id="product" className="border-b border-[#e6e3dc] pb-12 sm:pb-14 lg:pb-16">
           <div className="mx-auto max-w-[1200px] px-3 sm:px-6">

@@ -90,7 +90,7 @@
 
 .session-source__inner {
   max-width: 940px;
-  padding: 40px 44px 56px;
+  padding: 30px 32px 48px;
 }
 
 .session-source__header {
@@ -100,11 +100,11 @@
 }
 
 .session-source__title {
-  margin-top: 18px;
+  margin-top: 14px;
   font-family: var(--font-serif);
-  font-size: clamp(32px, 3vw, 42px);
+  font-size: clamp(24px, 2.2vw, 30px);
   font-weight: 500;
-  line-height: 1.08;
+  line-height: 1.18;
   letter-spacing: -0.02em;
   color: var(--text-primary);
   overflow-wrap: anywhere;

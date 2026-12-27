@@ -11,18 +11,14 @@ import { toast } from 'sonner';
 import {
   ArrowsClockwise,
   ArrowCounterClockwise,
-  CaretDown,
-  Cards,
   Check,
   ChatCircleDots,
   Copy,
   Eye,
-  Funnel,
   PencilSimple,
   Translate,
   Trash,
   WarningCircle,
-  Waveform,
 } from '@phosphor-icons/react';
 import type { SessionBundle } from '../../data/types';
 import { parseNoteSections } from '../../data';
@@ -34,10 +30,8 @@ import { unwrapRawNoteJson } from '../../../adapters/sarvam/sarvam-note-synthesi
 import { deleteNoteVersion, updateNoteContent } from '../../../storage/repository';
 import { RenderedMarkdown } from '../shared/RenderedMarkdown';
 import {
-  ToolChips,
   SelectionActions,
   type SelectionActionItem,
-  type ToolChipItem,
 } from '@/components/beautiful';
 import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
 import { Loader } from '@/components/beui/loader';
@@ -76,11 +70,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 
 export interface NotesTabProps {
   bundle: SessionBundle;
@@ -94,7 +83,6 @@ export interface NotesTabProps {
   onAskInChat?: (selectedText: string) => void;
 }
 
-const DEFAULT_OPEN_SECTIONS = 2;
 const DEFAULT_NOTE_LANGUAGE = 'en-IN';
 
 const LANGUAGE_CODES: ReadonlySet<string> = new Set(LANGUAGE_OPTIONS.map((option) => option.code));
@@ -134,10 +122,6 @@ function writePersonalNotes(sessionId: string, value: string): boolean {
   } catch {
     return false;
   }
-}
-
-function defaultOpenSections(sections: readonly { id: string }[]): Set<string> {
-  return new Set(sections.slice(0, DEFAULT_OPEN_SECTIONS).map((section) => section.id));
 }
 
 /** Effective markdown for a saved version: the user's override, else generated. */
@@ -197,7 +181,6 @@ export function NotesTab({
   const [savingEdit, setSavingEdit] = useState(false);
   const [resettingEdit, setResettingEdit] = useState(false);
   const [deletingNote, setDeletingNote] = useState(false);
-  const [openSections, setOpenSections] = useState<Set<string>>(() => defaultOpenSections(bundle.sections));
   const [selectionText, setSelectionText] = useState('');
 
   const notes = bundle.notes ?? [];
@@ -330,9 +313,8 @@ export function NotesTab({
     setEditDraft('');
   }, [editKey]);
 
-  // Open the first couple of sections by default; reset when the displayed note changes.
+  // Reset selection when the displayed note changes.
   useEffect(() => {
-    setOpenSections(defaultOpenSections(displaySections));
     setSelectionText('');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on stable identity strings
   }, [sessionId, noteKey, sectionsKey, showingOlder, selectedNoteId]);
@@ -529,10 +511,6 @@ export function NotesTab({
     }
   }, [deletingNote, editableRecord, onReloadBundle, showingOlder]);
 
-  const handleOpenSectionsChange = useCallback((values: string[]) => {
-    setOpenSections(new Set(values));
-  }, []);
-
   /* ----------------------- Selection actions (preview) ---------------------- */
 
   const dismissSelection = useCallback(() => {
@@ -626,45 +604,6 @@ export function NotesTab({
     bundle.isPreviewNote && !showingOlder
       ? 'Save this preview first by regenerating the note, then edit it'
       : 'Generate a note before editing it';
-
-  // Compact, user-friendly summary chips (no internal model/pipeline jargon).
-  const pipelineChips = useMemo<ToolChipItem[]>(() => {
-    const items: ToolChipItem[] = [];
-    if (bundle.transcript.length > 0) {
-      items.push({
-        id: 'transcript',
-        label: `Transcript · ${bundle.transcript.length} lines`,
-        icon: <Waveform size={12} weight="duotone" />,
-      });
-    }
-    if (bundle.keptCount > 0) {
-      items.push({
-        id: 'moments',
-        label: `Highlights · ${bundle.keptCount}`,
-        icon: <Funnel size={12} weight="duotone" />,
-      });
-    }
-    if (bundle.slides.length > 0) {
-      items.push({
-        id: 'frames',
-        label: `Snapshots · ${bundle.slides.length}`,
-        icon: <Eye size={12} weight="duotone" />,
-      });
-    }
-    if (bundle.quiz.length > 0) {
-      items.push({
-        id: 'quiz',
-        label: `Quiz · ${bundle.quiz.length} cards`,
-        icon: <Cards size={12} weight="duotone" />,
-      });
-    }
-    return items;
-  }, [
-    bundle.keptCount,
-    bundle.quiz.length,
-    bundle.slides.length,
-    bundle.transcript.length,
-  ]);
 
   const regenTasks = useMemo(
     () =>
@@ -1002,10 +941,6 @@ export function NotesTab({
           </div>
         ) : null}
 
-        {hasNoteContent && pipelineChips.length > 0 ? (
-          <ToolChips summary="Overview" items={pipelineChips} className="pt-0.5" />
-        ) : null}
-
         {regenerating ? (
           <div
             className="session-reveal flex items-start gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-card)] px-4 py-3.5"
@@ -1108,47 +1043,20 @@ export function NotesTab({
             onKeyUp={handleSelectionCheck}
           >
             {hasSections ? (
-              <Accordion
-                type="multiple"
-                value={[...openSections]}
-                onValueChange={handleOpenSectionsChange}
-                className="flex flex-col gap-2.5"
-              >
-                {displaySections.map((section) => {
-                  const open = openSections.has(section.id);
-                  return (
-                    <AccordionItem
-                      key={section.id}
-                      value={section.id}
-                      data-open={open ? 'true' : 'false'}
-                      className="t-acc note-acc rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 transition-colors not-last:border-b-0 hover:border-[var(--border-default)] data-[state=open]:border-[var(--border-default)]"
-                    >
-                      <AccordionTrigger className="items-center py-3 text-left text-[13.5px] font-semibold text-[var(--text-primary)] hover:no-underline [&>[data-slot=accordion-trigger-icon]]:hidden">
-                        <span className="min-w-0 flex-1 break-words">{section.title}</span>
-                        <span
-                          className="t-acc-chevron ml-2 shrink-0 text-[var(--text-tertiary)]"
-                          aria-hidden="true"
-                        >
-                          <CaretDown size={14} weight="bold" />
-                        </span>
-                      </AccordionTrigger>
-                      <div
-                        className="t-acc-panel"
-                        role="region"
-                        aria-label={section.title}
-                        aria-hidden={!open}
-                        inert={!open}
-                      >
-                        <div className="t-acc-panel-inner">
-                          <div className="pb-3.5">
-                            <RenderedMarkdown markdown={section.markdown} className="note-markdown" />
-                          </div>
-                        </div>
-                      </div>
-                    </AccordionItem>
-                  );
-                })}
-              </Accordion>
+              <article className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-6 py-6">
+                {displaySections.map((section, idx) => (
+                  <section
+                    key={section.id}
+                    aria-label={section.title}
+                    className={idx > 0 ? 'mt-6 border-t border-[var(--border-subtle)] pt-6' : undefined}
+                  >
+                    <h4 className="mb-3 font-serif text-[18px] leading-snug font-medium tracking-[-0.01em] text-[var(--text-primary)]">
+                      {section.title}
+                    </h4>
+                    <RenderedMarkdown markdown={section.markdown} className="note-markdown" />
+                  </section>
+                ))}
+              </article>
             ) : hasNoteContent && displayMarkdown ? (
               <Card className="gap-0 rounded-xl border-[var(--border-subtle)] bg-[var(--surface-card)] py-0 shadow-none">
                 <CardContent className="px-4 py-4">

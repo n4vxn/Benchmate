@@ -139,8 +139,8 @@ function SessionPanels({ layout, source, study, ariaLabel, busy }: SessionPanels
     >
       {layout !== 'study' ? (
         <ResizablePanel
-          defaultSize={layout === 'source' ? '100%' : '62%'}
-          minSize={layout === 'source' ? undefined : '38%'}
+          defaultSize={layout === 'source' ? '100%' : '44%'}
+          minSize={layout === 'source' ? undefined : '30%'}
           className="min-h-0 min-w-0"
           style={{ overflow: 'hidden' }}
         >
@@ -157,9 +157,9 @@ function SessionPanels({ layout, source, study, ariaLabel, busy }: SessionPanels
 
       {layout !== 'source' ? (
         <ResizablePanel
-          defaultSize={layout === 'study' ? '100%' : '38%'}
-          minSize={layout === 'study' ? undefined : '30%'}
-          maxSize={layout === 'study' ? undefined : '46%'}
+          defaultSize={layout === 'study' ? '100%' : '56%'}
+          minSize={layout === 'study' ? undefined : '40%'}
+          maxSize={layout === 'study' ? undefined : '70%'}
           className="min-h-0 min-w-0"
           style={{ overflow: 'hidden' }}
         >

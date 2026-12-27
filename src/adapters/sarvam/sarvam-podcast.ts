@@ -59,6 +59,7 @@ Return ONLY valid JSON with this shape:
 }
 Rules:
 - Exactly 6 to 8 turns alternating between "tutor" and "learner".
+- Turn 1 MUST open with a brief, warm 1-sentence introduction that names the lecture topic and gives immediate context (e.g. "Hey everyone, today we're doing a quick recap of [lecture topic]..."), written naturally in the requested language.
 - Keep each turn concise (under 28 words) so the whole audio recap is ~45-60 seconds.
 - Sound like two real friends/study partners, not a textbook. No markdown, no stage directions, no emojis.`;
 
