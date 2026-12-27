@@ -81,3 +81,16 @@ Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, 
   - Fixed live Hindi and code-mixed transcription, structured Markdown notes, and 2-voice podcast generation
   - Redesigned the side panel and polished the workspace UI
   - Set up automatic CI/CD deployment to [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)
+- **Day 2 (Dec 26, 2026):**
+  - Enabled Document AI slide and whiteboard OCR through the Worker proxy and engine
+  - Built concurrent per-session note generation so switching videos never blocks saving
+  - Added transcript resume hydration and a flowing live feed in the side panel
+  - Removed the minimum recording threshold so short sessions generate notes immediately
+  - Refined the browser simulation (`/sandbox`) with YouTube typography and custom player controls
+- **Day 3 (Dec 27, 2026):**
+  - Fixed video-switching races and shared background wiring between the extension and sandbox
+  - Shipped the new Benchmate logo and matching charcoal palette across all surfaces
+  - Added a dedicated Audio tab with waveform players and intro lines for Audio Notes and podcasts
+  - Rebuilt the session view with a wider unified Notes sheet, a Resume button, locked icon sidebar, and minimal Graph view
+  - Replaced the chat loading orb with a dot-matrix loader and decluttered the chat and source header
+  - Added the 57s narrated demo video and a fast silent hero video on the landing page (plays when 70%+ visible)
