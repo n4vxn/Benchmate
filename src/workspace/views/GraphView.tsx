@@ -38,10 +38,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextReveal } from '@/components/beui/text-reveal';
 import { TextShimmer } from '@/components/beui/text-shimmer';
-import { DigitSwap } from '@/components/beui/digit-swap';
 import { Magnetic } from '@/components/beui/magnetic';
-import { AnimatedCounter } from '@/components/rare/animated-counter';
-import { InsightCards, PixelLoadingState, type InsightCardItem } from '@/components/beautiful';
+import { PixelLoadingState } from '@/components/beautiful';
 import { cn } from '@/lib/utils';
 import {
   relatedSessions,
@@ -605,77 +603,6 @@ function ConceptPreview({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Insight helpers                                                            */
-/* -------------------------------------------------------------------------- */
-
-function normalizeBars(values: number[]): number[] {
-  const sorted = values.slice().sort((a, b) => b - a).slice(0, 8);
-  const max = Math.max(1, ...sorted);
-  while (sorted.length < 8) sorted.push(0);
-  return sorted.map((value) => (value <= 0 ? 6 : Math.max(12, Math.round((value / max) * 100))));
-}
-
-function buildInsights(graph: LibraryGraph | null): InsightCardItem[] {
-  if (!graph) return [];
-  const sessions = graph.nodes.filter((node) => node.type === 'session');
-  const concepts = graph.nodes.filter((node) => node.type === 'concept');
-  const relatedLinks = graph.links.filter((link) => link.type === 'related');
-  const mentionLinks = graph.links.filter((link) => link.type === 'mentions');
-
-  const degree = new Map<string, number>();
-  for (const link of graph.links) {
-    degree.set(link.source, (degree.get(link.source) ?? 0) + 1);
-    degree.set(link.target, (degree.get(link.target) ?? 0) + 1);
-  }
-
-  const topConcept = concepts.slice().sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label))[0];
-  const avgMentions =
-    concepts.length > 0 ? concepts.reduce((sum, node) => sum + node.weight, 0) / concepts.length : 0;
-  const topLabel = topConcept
-    ? topConcept.label.length > 15
-      ? `${topConcept.label.slice(0, 14)}…`
-      : topConcept.label
-    : '—';
-
-  return [
-    {
-      id: 'sessions',
-      title: 'Sessions mapped',
-      value: String(sessions.length),
-      caption: `${relatedLinks.length} related ${relatedLinks.length === 1 ? 'pair' : 'pairs'} across them`,
-      bars: normalizeBars(sessions.map((node) => degree.get(node.id) ?? 0)),
-      tone: 'neutral',
-    },
-    {
-      id: 'concepts',
-      title: 'Concepts extracted',
-      value: String(concepts.length),
-      caption: concepts.length > 0 ? `${avgMentions.toFixed(1)} sessions per concept` : 'No concepts yet',
-      bars: normalizeBars(concepts.map((node) => node.weight)),
-      tone: 'success',
-    },
-    {
-      id: 'links',
-      title: 'Connections',
-      value: String(graph.links.length),
-      caption: `${mentionLinks.length} mentions · ${relatedLinks.length} related`,
-      bars: normalizeBars(relatedLinks.map((link) => link.weight)),
-      tone: 'accent',
-    },
-    {
-      id: 'top-concept',
-      title: 'Most connected concept',
-      value: topLabel === '—' ? '—' : `#${topLabel}`,
-      caption: topConcept
-        ? `Mentioned in ${topConcept.weight} ${topConcept.weight === 1 ? 'session' : 'sessions'}`
-        : 'Add notes to extract concepts',
-      bars: normalizeBars(concepts.map((node) => node.weight)),
-      tone: 'accent',
-    },
-  ];
-}
-
-/* -------------------------------------------------------------------------- */
 /* Graph view                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -926,17 +853,6 @@ export function GraphView({ library, onOpenSession }: GraphViewProps) {
 
   const hasGraphNodes = (graph?.nodes.length ?? 0) > 0;
   const hasVisibleNodes = filtered.nodes.length > 0;
-
-  const insights = useMemo(() => buildInsights(graph), [graph]);
-  const sessionCount = useMemo(
-    () => (graph?.nodes ?? []).filter((node) => node.type === 'session').length,
-    [graph],
-  );
-  const conceptCount = useMemo(
-    () => (graph?.nodes ?? []).filter((node) => node.type === 'concept').length,
-    [graph],
-  );
-  const linkCount = graph?.links.length ?? 0;
 
   /* ----------------------------- Sliding tabs ------------------------------ */
 
@@ -1234,160 +1150,102 @@ export function GraphView({ library, onOpenSession }: GraphViewProps) {
 
   return (
     <div className="graph-view flex h-full min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-      <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col gap-4 px-0.5 pt-1 pb-1 sm:px-1">
-        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <TextReveal
-              as="h1"
-              text="Graph"
-              split="word"
-              stagger={0.07}
-              yOffset="34%"
-              blur={10}
-              className="font-serif text-[32px] leading-[1.1] font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-[38px]"
-            />
-            <p className="max-w-[68ch] text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-              Connections across your sessions, extracted concepts and related videos — computed
-              locally.
-            </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--text-secondary)]">
-              <span className="inline-flex items-baseline gap-1">
-                <AnimatedCounter
-                  value={sessionCount}
-                  className="text-[13px] font-semibold text-[var(--text-primary)]"
-                />
-                <span>{sessionCount === 1 ? 'session' : 'sessions'}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-1">
-                <AnimatedCounter
-                  value={conceptCount}
-                  className="text-[13px] font-semibold text-[var(--text-primary)]"
-                />
-                <span>{conceptCount === 1 ? 'concept' : 'concepts'}</span>
-              </span>
-              <span className="inline-flex items-baseline gap-1">
-                <AnimatedCounter
-                  value={linkCount}
-                  className="text-[13px] font-semibold text-[var(--text-primary)]"
-                />
-                <span>{linkCount === 1 ? 'link' : 'links'}</span>
-              </span>
-            </div>
-          </div>
-          {insights.length > 0 ? (
-            <InsightCards
-              items={insights}
-              className="w-full max-w-[280px] shrink-0 sm:w-[252px]"
-            />
-          ) : null}
-        </header>
+      <div className="mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col gap-3 px-0.5 pt-0.5 pb-1 sm:px-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <TextReveal
+            as="h1"
+            text="Graph"
+            split="word"
+            stagger={0.07}
+            yOffset="34%"
+            blur={10}
+            className="mr-2 font-serif text-[28px] leading-none font-medium tracking-[-0.02em] text-[var(--text-primary)]"
+          />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <InputGroup className="h-9 w-full min-w-[180px] rounded-full border border-[var(--border-default)] bg-card px-1 sm:w-[240px]">
+          <InputGroup className="h-9 w-full min-w-[160px] rounded-full border border-[var(--border-default)] bg-card px-1 sm:w-[220px]">
             <InputGroupAddon align="inline-start" className="pl-2 text-[var(--text-tertiary)]">
-              <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />
+              <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search nodes…"
+              placeholder="Search…"
               aria-label="Search graph nodes"
               className="h-8 text-[13px] text-[var(--text-primary)]"
             />
           </InputGroup>
 
-          <Select value={playlistFilter} onValueChange={setPlaylistFilter}>
-            <SelectTrigger
-              aria-label="Filter by playlist"
-              className="h-9! w-[184px] rounded-full border-[var(--border-default)] bg-card px-3.5 text-[13px] text-[var(--text-primary)]"
+          {playlistOptions.length > 0 ? (
+            <Select value={playlistFilter} onValueChange={setPlaylistFilter}>
+              <SelectTrigger
+                aria-label="Filter by playlist"
+                className="h-9! w-[168px] rounded-full border-[var(--border-default)] bg-card px-3.5 text-[13px] text-[var(--text-primary)]"
+              >
+                <SelectValue placeholder="All playlists" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                <SelectItem value="all">All playlists</SelectItem>
+                {playlistOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label} ({option.count})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+
+          <div className="ml-auto flex items-center gap-2">
+            {/* Sliding-pill segmented control (transitions.dev/tabs-sliding). */}
+            <div
+              className="ws-tabs t-tabs"
+              role="tablist"
+              aria-label="Node type"
+              onKeyDown={handleTabKeyDown}
             >
-              <SelectValue placeholder="All playlists" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl">
-              <SelectItem value="all">All playlists</SelectItem>
-              {playlistOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label} ({option.count})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Sliding-pill segmented control (transitions.dev/tabs-sliding). */}
-          <div
-            className="ws-tabs t-tabs"
-            role="tablist"
-            aria-label="Node type"
-            onKeyDown={handleTabKeyDown}
-          >
-            <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
-            {TYPE_OPTIONS.map((option) => {
-              const selected = typeFilter === option.value;
-              return (
-                <Button
-                  key={option.value}
-                  ref={(node) => {
-                    tabRefs.current[option.value] = node;
-                  }}
-                  type="button"
-                  variant="ghost"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  aria-label={`Show ${option.label.toLowerCase()}`}
-                  onClick={() => setTypeFilter(option.value)}
-                  className="t-tab h-auto min-w-0 rounded-full px-3 hover:bg-transparent"
-                >
-                  {option.label}
-                </Button>
-              );
-            })}
-          </div>
-
-          <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-[11.5px] text-[var(--text-tertiary)]">
-            <span className="hidden items-center gap-3 md:flex">
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="inline-block size-2 rounded-full bg-[var(--accent)]"
-                  aria-hidden="true"
-                />
-                Related
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="inline-block h-0 w-4 border-t border-dashed border-[var(--text-tertiary)]"
-                  aria-hidden="true"
-                />
-                Mentions
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <DigitSwap value={filtered.nodes.length} />
-              <span>of</span>
-              <DigitSwap value={graph?.nodes.length ?? 0} />
-              <span>nodes</span>
-            </span>
+              <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
+              {TYPE_OPTIONS.map((option) => {
+                const selected = typeFilter === option.value;
+                return (
+                  <Button
+                    key={option.value}
+                    ref={(node) => {
+                      tabRefs.current[option.value] = node;
+                    }}
+                    type="button"
+                    variant="ghost"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    aria-label={`Show ${option.label.toLowerCase()}`}
+                    onClick={() => setTypeFilter(option.value)}
+                    className="t-tab h-auto min-w-0 rounded-full px-3 hover:bg-transparent"
+                  >
+                    {option.label}
+                  </Button>
+                );
+              })}
+            </div>
 
             <Magnetic strength={0.2} className="inline-flex">
               <Button
                 type="button"
                 variant="outline"
+                size="icon"
                 onClick={handleRefresh}
                 disabled={loading}
                 aria-label="Refresh layout"
-                title="Reload the graph and re-run the layout"
-                className="h-9 shrink-0 border-[var(--border-default)] bg-card px-4"
+                title="Refresh layout"
+                className="size-9 shrink-0 rounded-full border-[var(--border-default)] bg-card"
               >
                 <span className="t-icon-swap" data-state={loading ? 'b' : 'a'} aria-hidden="true">
                   <span className="t-icon" data-icon="a">
-                    <ArrowsClockwise size={14} weight="bold" />
+                    <ArrowsClockwise size={15} weight="bold" />
                   </span>
                   <span className="t-icon" data-icon="b">
-                    <CircleNotch size={14} weight="bold" className="animate-spin" />
+                    <CircleNotch size={15} weight="bold" className="animate-spin" />
                   </span>
                 </span>
-                {loading ? <TextShimmer duration={1.8}>Refreshing…</TextShimmer> : 'Refresh layout'}
               </Button>
             </Magnetic>
           </div>
@@ -1402,8 +1260,18 @@ export function GraphView({ library, onOpenSession }: GraphViewProps) {
                 : 'grid-cols-1 grid-rows-[minmax(420px,1fr)]',
             )}
           >
-            <Card className="gap-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
+            <Card className="relative gap-0 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
               {canvasArea}
+              <div className="pointer-events-none absolute bottom-3 left-3.5 flex items-center gap-3 rounded-full border border-[var(--border-subtle)] bg-card/90 px-3 py-1 text-[11px] text-[var(--text-tertiary)] backdrop-blur-sm">
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block size-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                  Related
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="inline-block h-0 w-3.5 border-t border-dashed border-[var(--text-tertiary)]" aria-hidden="true" />
+                  Mentions
+                </span>
+              </div>
             </Card>
 
             {panelNode ? (
