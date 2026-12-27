@@ -10,6 +10,17 @@ export const SANDBOX_WINDOW_ID = 1;
 export const SANDBOX_RUNTIME_ID = 'ambient-notes-sandbox';
 export const SANDBOX_HOME_URL = 'https://tubelab.demo/';
 
+/** True for the dummy TubeLab watch page (`https://tubelab.demo/watch?v=...`). */
+export function isSandboxVideoUrl(rawUrl: string | undefined | null): boolean {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0) return false;
+  try {
+    const url = new URL(rawUrl);
+    return url.origin === 'https://tubelab.demo' && url.pathname === '/watch' && url.searchParams.has('v');
+  } catch {
+    return false;
+  }
+}
+
 export interface SandboxTabChangeInfo {
   url?: string;
   title?: string;

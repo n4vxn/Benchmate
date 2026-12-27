@@ -102,23 +102,20 @@ export function resumeCaptureContext(): void {
 
 /**
  * Host → shim: the dummy page mounted a new watch <video> (or unmounted it).
- * The old capture graph is torn down — just like navigating away on a generic
- * site ends the tab capture — and the next getUserMedia("tab") call builds a
- * fresh destination stream for the new element.
+ *
+ * Switching videos inside the sandbox is an SPA navigation, so the captured
+ * MediaStream must stay alive — exactly like Chrome's tabCapture stream when
+ * YouTube swaps videos. Only the audio source node changes: the old element is
+ * disconnected and the new one is routed into the existing destination stream
+ * so the real offscreen recorder keeps recording without a gap.
  */
 export function setActiveVideo(video: HTMLVideoElement | null): void {
   if (video === sandboxBridge.tab.video) return;
-  disconnectSource();
-  if (destination) {
-    for (const track of destination.stream.getTracks()) {
-      try {
-        track.stop();
-      } catch {
-        // Ignore teardown errors.
-      }
-    }
-    destination = null;
-  }
-  captureRequested = false;
   sandboxBridge.tab.video = video;
+
+  if (video && captureRequested && destination && destinationIsLive(destination)) {
+    attachSourceIfCapturing();
+    return;
+  }
+  disconnectSource();
 }

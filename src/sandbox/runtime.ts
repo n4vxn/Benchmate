@@ -15,6 +15,7 @@
 import { STORAGE_LOCAL_SETTINGS_KEY } from '../shared/constants';
 import { isBackgroundCommand, isOffscreenEventMessage, isYouTubeEventMessage } from '../shared/messaging';
 import { installContentBridge, type ContentBridgeHandle } from './content-bridge';
+import { isSandboxVideoUrl } from './shim/bridge';
 import type { Engine } from '../background/engine';
 
 export interface SandboxRuntimeHandle {
@@ -101,9 +102,15 @@ export async function createSandboxRuntime(): Promise<SandboxRuntimeHandle> {
     tab: chrome.tabs.Tab,
   ): void => {
     if (typeof changeInfo.url === 'string') {
-      void engine.handleTabUrlChanged(tabId, changeInfo.url).catch((error: unknown) => {
-        console.error('[sandbox] Tab URL handling failed', error);
-      });
+      // The sandbox content bridge stays alive across SPA navigations and
+      // reports video switches itself (the same role the YouTube content
+      // script plays in the extension). Only non-video URLs mean the tab left
+      // the video page.
+      if (!isSandboxVideoUrl(changeInfo.url)) {
+        void engine.handleTabUrlChanged(tabId, changeInfo.url).catch((error: unknown) => {
+          console.error('[sandbox] Tab URL handling failed', error);
+        });
+      }
     }
     if (typeof changeInfo.audible === 'boolean') {
       void engine.handleTabAudibleChanged(tabId, changeInfo.audible, tab.active).catch((error: unknown) => {
