@@ -1,0 +1,51 @@
+# Benchmate
+
+> Watch any lecture. Keep what clicks.
+
+Benchmate is a Chrome extension (Manifest V3) with a full React workspace and a hosted browser simulation. It listens along live to YouTube and web lectures across 22 scheduled Indian languages and English (including code-mixed speech like Hinglish and Tanglish) and turns them into transcripts, slide OCR, structured Markdown notes, active-recall quizzes, Anki flashcards, a cross-lecture knowledge graph, grounded text and voice chat, and spoken audio recaps.
+
+Built for the Sarvam Year-End Hackathon 2026 (Track: Learn a New Skill / Resolution 04).
+
+## Live Links
+
+- Landing page: https://benchmate-egb.pages.dev/
+- Browser simulation (no extension install needed): https://benchmate-egb.pages.dev/sandbox
+- Workspace UI: https://benchmate-egb.pages.dev/workspace
+- Extension ZIP download: https://benchmate-egb.pages.dev/benchmate-extension.zip
+- Demo video (57s, 1080p): https://drive.google.com/file/d/1aTqRYbaM4FGyG8C4j3vy02J5LLWFNMt_/view?usp=sharing
+- Source repository: https://github.com/n4vxn/Benchmate
+
+## Problem Solved
+
+Students and self-learners watching lectures in Indian languages constantly pause to take notes. Most existing note tools break when teachers mix regional languages and English mid-sentence. Benchmate captures and organizes lectures automatically in the language they are spoken and lets learners review, translate, quiz, chat, and listen back in their preferred language.
+
+## Core Features
+
+- Live transcription while watching YouTube or web videos, with transcript hydration on resume.
+- Slide and whiteboard frame capture sent to Document AI for OCR text extraction.
+- Filler and ad filtering before note synthesis so notes stay concise and readable.
+- Unified Markdown study notes with timestamped takeaways, inline editing, version history, and one-click translation.
+- Automatic active-recall quiz cards and Anki flashcard generation.
+- Dedicated Audio tab with waveform players for single-voice Audio Notes, 2-voice podcast recaps, and hands-free Audio Drill.
+- Cross-lecture knowledge graph connecting shared concepts and related sessions.
+- Grounded text and voice chat with clickable timestamp citations across single lectures or the entire library.
+- Local-first IndexedDB storage and a Resume button that jumps straight back to the furthest watched timestamp.
+- Works out of the box via a Cloudflare Worker proxy (users can also supply their own Sarvam API key in Settings).
+
+## Sarvam AI Stack (7 Models)
+
+- **Saaras v4** (`POST /speech-to-text`): Live 5-second-chunk lecture transcription (including code-mixed speech) and chat voice input. Supports 22 scheduled Indian languages plus English (23 total).
+- **Sarvam Prism** (`POST /v2/systemone`): Filters out filler speech and ads before note synthesis.
+- **Document AI** (`POST /doc-ai/v1/job/extract`): Extracts slide and whiteboard text from captured video frames.
+- **Sarvam 105B** (`POST /v2/chat/completions`): Generates structured Markdown notes, concepts, quizzes, Anki cards, grounded chat answers, and 2-voice podcast scripts.
+- **Mayura / Sarvam Translate** (`POST /translate`): Translates notes across 22 Indian languages and English (Sarvam Translate) or 10 Indian languages and English (Mayura).
+- **EmbeddingGemma 2** (`POST /v2/embeddings`): Generates multilingual semantic embeddings for cross-lecture search and chat retrieval.
+- **Bulbul v3** (`POST /text-to-speech`): Powers Audio Notes, Audio Drill, read-aloud chat answers, and 2-voice podcast recaps across 10 Indian languages and English (11 total: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, and Indian English).
+
+## Technical Stack
+
+- Chrome Manifest V3 extension (`tabCapture`, `offscreen`, `sidePanel`, `storage`, `activeTab`, `scripting`)
+- React 19, TypeScript, Tailwind CSS, Vite, shadcn/ui
+- Client-side persistence with IndexedDB
+- Cloudflare Pages (landing page, `/sandbox`, `/workspace`, extension ZIP) and Cloudflare Workers (API proxy)
+- Vitest test suite (13 test files, 247 passing tests)
