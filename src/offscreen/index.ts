@@ -14,15 +14,16 @@ import { AudioCaptureController } from './audio-recorder';
  * service worker itself has no DOM/media APIs.
  */
 
-function emitEvent(event: OffscreenEvent): void {
+function emitEvent(event: OffscreenEvent): Promise<unknown> | void {
   const message: OffscreenEventMessage = { target: 'background', source: 'offscreen', event };
   try {
-    void chrome.runtime.sendMessage(message).catch(() => {
+    return chrome.runtime.sendMessage(message).catch(() => {
       // Background service worker asleep/restarting; metadata events are
       // advisory and IndexedDB already has the audio chunk.
     });
   } catch {
     // Extension context invalidated during reload.
+    return undefined;
   }
 }
 

@@ -831,20 +831,39 @@ export class Engine {
     return r.clock;
   }
 
-  private pushClockSync(): void {
-    if (!this.runtime.captureAttached) return;
+  /**
+   * Freezes the runtime clock at the current extrapolated video position so the
+   * recorder's final chunk gets an accurate end timestamp. Must be followed by
+   * `pushClockSync()` before stopping the recorder.
+   */
+  private freezeClockForFlush(r: InternalRuntime): void {
+    const now = Date.now();
+    let videoTime = r.currentTime;
+    if (r.clock.isPlaying) {
+      const elapsed = Math.max(0, now - r.clock.syncedAtWall) / 1000;
+      videoTime += elapsed * r.clock.playbackRate;
+      if (r.duration > 0) videoTime = Math.min(videoTime, r.duration);
+    }
+    this.setClockFor(r, videoTime, false, now);
+  }
+
+  private pushClockSync(): Promise<void> {
+    if (!this.runtime.captureAttached) return Promise.resolve();
     const command: OffscreenCommand = {
       target: 'offscreen',
       command: 'SYNC_CLOCK',
       clock: { ...this.runtime.clock },
     };
-    void requestOffscreen(command).catch((error) => {
-      const now = Date.now();
-      if (now - this.lastOffscreenSyncErrorAt > 5000) {
-        this.lastOffscreenSyncErrorAt = now;
-        this.addLog('offscreen', 'warn', 'Clock sync failed', errorMessage(error));
-      }
-    });
+    return requestOffscreen(command).then(
+      () => undefined,
+      (error) => {
+        const now = Date.now();
+        if (now - this.lastOffscreenSyncErrorAt > 5000) {
+          this.lastOffscreenSyncErrorAt = now;
+          this.addLog('offscreen', 'warn', 'Clock sync failed', errorMessage(error));
+        }
+      },
+    );
   }
 
   private withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -1761,8 +1780,8 @@ export class Engine {
     r.pauseDeadline = null;
 
     if (r.captureAttached) {
-      this.setClockFor(r, r.currentTime, false);
-      this.pushClockSync();
+      this.freezeClockForFlush(r);
+      await this.pushClockSync();
       await this.stopRecorderForFlush();
     }
     await this.refreshRuntimeStats(sessionId);
@@ -2607,11 +2626,14 @@ export class Engine {
     this.disarmPauseTimer();
     r.pauseDeadline = null;
     this.pendingAutoFlushReason = null;
+    if (sessionId) {
+      this.freezeClockForFlush(r);
+      await this.pushClockSync();
+    }
     r.captureAttached = false;
     r.isPlaying = false;
     r.isAd = false;
     r.preAdState = null;
-    this.setClockFor(r, r.currentTime, false);
     if (!sessionId) return;
 
     await this.stopRecorderForFlush();
@@ -2902,11 +2924,14 @@ export class Engine {
     this.disarmPauseTimer();
     r.pauseDeadline = null;
     this.pendingAutoFlushReason = null;
+    if (sessionId) {
+      this.freezeClockForFlush(r);
+      await this.pushClockSync();
+    }
     r.captureAttached = false;
     r.isPlaying = false;
     r.isAd = false;
     r.preAdState = null;
-    this.setClockFor(r, r.currentTime, false);
     if (!sessionId) {
       r.state = 'SAVED';
       return;
@@ -3068,8 +3093,8 @@ export class Engine {
 
       if (r.captureAttached && !r.isAd) {
         // Flush whatever the recorder has before snapshotting the session.
-        this.setClockFor(r, r.currentTime, false);
-        this.pushClockSync();
+        this.freezeClockForFlush(r);
+        await this.pushClockSync();
         await this.stopRecorderForFlush();
       }
       const result = await this.triggerFlush('manual', { force: true });
@@ -3190,8 +3215,8 @@ export class Engine {
         this.disarmPauseTimer();
         r.pauseDeadline = null;
         if (!r.isAd) {
-          this.setClockFor(r, r.currentTime, false);
-          this.pushClockSync();
+          this.freezeClockForFlush(r);
+          await this.pushClockSync();
           await this.stopRecorderForFlush();
         }
         const result = await this.triggerFlush('manual', { force: true });
@@ -3367,6 +3392,10 @@ export class Engine {
         // Stop the capture and commit any final chunks before resetting runtime.
         this.disarmPauseTimer();
         r.pauseDeadline = null;
+        if (sessionId) {
+          this.freezeClockForFlush(r);
+          await this.pushClockSync();
+        }
         r.captureAttached = false;
         r.isPlaying = false;
         r.isAd = false;

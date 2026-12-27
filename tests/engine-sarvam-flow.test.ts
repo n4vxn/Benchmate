@@ -83,6 +83,8 @@ class FakeOffscreen {
   state: 'idle' | 'recording' | 'paused' = 'idle';
   runId: string | null = null;
   seq = 0;
+  commands: string[] = [];
+  lastClock: { videoTime: number; isPlaying: boolean } | null = null;
   private runCounter = 0;
 
   reset(): void {
@@ -91,6 +93,8 @@ class FakeOffscreen {
     this.state = 'idle';
     this.runId = null;
     this.seq = 0;
+    this.commands = [];
+    this.lastClock = null;
     this.runCounter = 0;
   }
 
@@ -111,6 +115,7 @@ class FakeOffscreen {
   }
 
   private async execute(command: OffscreenCommand): Promise<OffscreenCommandData> {
+    this.commands.push(command.command);
     switch (command.command) {
       case 'PING':
         return {
@@ -175,6 +180,7 @@ class FakeOffscreen {
         if (this.state === 'paused') this.state = 'recording';
         return { started: false, sessionId: this.sessionId, runId: this.runId, recording: this.state === 'recording' };
       case 'SYNC_CLOCK':
+        this.lastClock = { videoTime: command.clock.videoTime, isPlaying: command.clock.isPlaying };
         return { ok: true };
       default: {
         const exhaustive: never = command;
@@ -847,6 +853,39 @@ describe('rolling chunk transcription', () => {
     expect(note?.version).toBe(1);
     expect(env.runtime().latestTranscript.length).toBeGreaterThan(0);
     expect(env.runtime().detectedLanguage).toBe('en-IN');
+  });
+
+  it('flushes the clock and transcribes the final chunk when stopping early', async () => {
+    await saveSettings({ liveAppend: false });
+    const env = createEnv();
+    const video = makeVideo('earlyStop01', 'Early Stop Final Chunk');
+    const sessionId = sessionIdForVideo(video.videoId);
+    await startPlaying(env, video);
+    await env.chunk(0, 2);
+    await env.advance(2500);
+
+    const stop = await env.command<EngineSnapshot>({ target: 'background', type: 'STOP_LISTENING', tabId: TAB_ID });
+    expect(stop.ok).toBe(true);
+    await settle(env);
+
+    // The clock is frozen and synced before the recorder is stopped so the
+    // final chunk gets an accurate end timestamp.
+    const syncIndex = env.offscreen.commands.lastIndexOf('SYNC_CLOCK');
+    const stopIndex = env.offscreen.commands.lastIndexOf('STOP_CAPTURE');
+    expect(syncIndex).toBeGreaterThanOrEqual(0);
+    expect(stopIndex).toBeGreaterThan(syncIndex);
+    expect(env.offscreen.lastClock?.isPlaying).toBe(false);
+
+    // The final chunk is transcribed and included in the saved note even when
+    // live rolling transcription is off.
+    const chunks = await getChunksForSession(sessionId);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]?.transcriptStatus).toBe('done');
+    expect(chunks[0]?.transcriptText?.length ?? 0).toBeGreaterThan(0);
+    const note = await getLatestNote(sessionId);
+    expect(note?.version).toBe(1);
+    expect(note?.chunkCount).toBe(1);
+    expect(env.runtime().state).toBe('SAVED');
   });
 
   it('skips the rolling queue when a chunk is already transcribed', async () => {

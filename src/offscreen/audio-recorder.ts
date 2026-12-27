@@ -12,7 +12,14 @@ import type {
 } from '../shared/types';
 import { storeAudioChunk } from '../storage/repository';
 
-type EventSink = (event: OffscreenEvent) => void;
+type EventSink = (event: OffscreenEvent) => void | Promise<unknown>;
+
+/**
+ * Safety net for a recorder that is already inactive but whose `onstop` event
+ * never arrives. Kept long so a slow encoder flush still delivers its final
+ * `dataavailable` chunk before the run is finalized.
+ */
+const STOP_EVENT_FALLBACK_MS = 10_000;
 
 type StopReason = 'command' | 'track_ended' | 'error';
 
@@ -493,10 +500,14 @@ export class AudioCaptureController {
       // resolve the stop before the last chunk is persisted.
       return new Promise<OffscreenStopData>((resolve) => {
         const fallback = window.setTimeout(() => {
+          this.emitError(
+            'Recorder stop event did not arrive in time; finalizing without waiting further.',
+            false,
+          );
           void this.finalizeRun(run, rec)
             .then(() => run.stopPromise)
             .then(resolve);
-        }, 1500);
+        }, STOP_EVENT_FALLBACK_MS);
         void run.stopPromise.then((data) => {
           window.clearTimeout(fallback);
           resolve(data);
@@ -584,8 +595,15 @@ export class AudioCaptureController {
 
     const record: AudioChunkRecord = { ...summary, blob };
     const write = storeAudioChunk(record)
-      .then(() => {
-        this.emitEvent({ type: 'AUDIO_CHUNK_STORED', chunk: summary });
+      .then(async () => {
+        try {
+          // Wait for the background to receive the event before the run is
+          // finalized: the offscreen document is closed right after stop, so
+          // an unawaited message for the final chunk could be dropped.
+          await this.emitEvent({ type: 'AUDIO_CHUNK_STORED', chunk: summary });
+        } catch {
+          // Event delivery is advisory; the chunk is already persisted.
+        }
       })
       .catch((error) => {
         this.emitError(
