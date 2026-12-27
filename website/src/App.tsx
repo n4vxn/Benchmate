@@ -159,6 +159,7 @@ export function App() {
   );
 
   // Measure transitions.dev .t-tabs sliding pill position
+  const heroVideoRef = useRef<HTMLVideoElement>(null);
   const tabsBarRef = useRef<HTMLDivElement>(null);
   const wsTabRef = useRef<HTMLButtonElement>(null);
   const spTabRef = useRef<HTMLButtonElement>(null);
@@ -185,6 +186,25 @@ export function App() {
       ro?.disconnect();
     };
   }, [updatePill]);
+
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.7) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: [0, 0.7, 1] },
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
 
   const handleCopy = () => {
     setCopied(true);
@@ -277,8 +297,8 @@ export function App() {
                 </div>
               </div>
               <video
+                ref={heroVideoRef}
                 src="./benchmate-landing.mp4"
-                autoPlay
                 loop
                 muted
                 playsInline
