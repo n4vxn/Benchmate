@@ -17,7 +17,7 @@ Try it at [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/).
 
 ## Demo
 
-Watch the [Benchmate demo video](demo/benchmate-demo.mp4) (`57s`, `1080p`).
+Watch the [Benchmate demo video](https://drive.google.com/file/d/1aTqRYbaM4FGyG8C4j3vy02J5LLWFNMt_/view?usp=sharing) (`57s`, `1080p`).
 
 ## Problem
 
