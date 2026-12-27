@@ -1385,7 +1385,13 @@ export class Engine {
         transcriptionAttempts: attempts,
         transcriptionError: null,
       });
-      if (updateLive) await this.publishRollingTranscription(sessionId, text, language);
+      if (updateLive) {
+        await this.publishRollingTranscription(sessionId, text, language);
+      } else {
+        // Generation-time transcription (e.g. the final chunk after Stop & Save)
+        // must still refresh the workspace transcript and side panel feed.
+        this.notifyLibraryChanged();
+      }
       return { ok: true, segments, language, provider: result.provider || transcriber.provider };
     } catch (error) {
       const message = errorMessage(error).slice(0, TRANSCRIPT_ERROR_MAX_CHARS);

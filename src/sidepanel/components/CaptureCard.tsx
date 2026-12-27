@@ -107,28 +107,65 @@ export function CaptureCard({
       ? rt.latestTranscript.trim()
       : '';
   const detectedLanguageCode =
-    runtimeShown && rt && rt.captureAttached && typeof rt.detectedLanguage === 'string'
+    runtimeShown && rt && typeof rt.detectedLanguage === 'string'
       ? rt.detectedLanguage.trim()
       : '';
   const detectedLanguage = detectedLanguageCode ? languageLabel(detectedLanguageCode) : '';
 
   const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [transcriptRefreshTick, setTranscriptRefreshTick] = useState(0);
   const nextIdRef = useRef(1);
   const lastSessionRef = useRef<string | null>(null);
   const lastTextRef = useRef('');
   const feedRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
 
+  // Re-read persisted chunk transcripts whenever the background reports new
+  // transcript/note activity (e.g. the final chunk finishing transcription
+  // after Stop & Save) so ending words appear even if the user stopped early.
   useEffect(() => {
-    if (sessionId === lastSessionRef.current) return;
-    lastSessionRef.current = sessionId;
-    lastTextRef.current = '';
-    stickToBottomRef.current = true;
-    setLines([]);
+    if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
+    const listener = (message: unknown): boolean => {
+      if (!message || typeof message !== 'object') return false;
+      const record = message as { target?: unknown; type?: unknown };
+      if (record.target === 'sidepanel' && record.type === 'LIBRARY_CHANGED') {
+        setTranscriptRefreshTick((value) => value + 1);
+      }
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    return () => chrome.runtime.onMessage.removeListener(listener);
+  }, []);
+
+  const transcriptRefreshKey =
+    runtimeShown && rt
+      ? [
+          rt.sessionId ?? '',
+          rt.captureAttached ? 'attached' : 'detached',
+          rt.state,
+          rt.chunkCount,
+          rt.latestNoteVersion ?? 0,
+          rt.latestTranscript ?? '',
+          transcriptRefreshTick,
+        ].join('|')
+      : `none|${transcriptRefreshTick}`;
+
+  useEffect(() => {
+    const sessionChanged = sessionId !== lastSessionRef.current;
+    if (sessionChanged) {
+      lastSessionRef.current = sessionId;
+      lastTextRef.current = '';
+      stickToBottomRef.current = true;
+      setLines([]);
+    }
 
     if (!sessionId) return;
-    let alive = true;
+    // While capture is attached, live lines arrive through latestTranscript.
+    // Once detached (Stop & Save / pause), re-read IndexedDB so the final
+    // chunk's transcript is shown even if it finished after the stop click.
+    if (!sessionChanged && rt?.captureAttached) return;
 
+    let alive = true;
     void getChunksForSession(sessionId)
       .then((chunks) => {
         if (!alive || lastSessionRef.current !== sessionId) return;
@@ -147,11 +184,26 @@ export function CaptureCard({
 
         if (hydrated.length === 0) return;
 
-        setLines((liveLines) => {
-          const merged = [...hydrated];
-          for (const live of liveLines) {
-            if (merged.some((item) => item.text === live.text)) continue;
-            merged.push(live);
+        setLines((previous) => {
+          const previousByText = new Map<string, TranscriptLine>();
+          for (const line of previous) {
+            if (!previousByText.has(line.text)) previousByText.set(line.text, line);
+          }
+          const merged: TranscriptLine[] = [];
+          const seen = new Set<string>();
+          for (const line of hydrated) {
+            if (seen.has(line.text)) continue;
+            seen.add(line.text);
+            const existing = previousByText.get(line.text);
+            merged.push(existing ? { ...existing, time: line.time || existing.time } : line);
+          }
+          for (const line of previous) {
+            if (seen.has(line.text)) continue;
+            // Drop a live preview that is just a truncated prefix of a
+            // persisted chunk transcript.
+            if (hydrated.some((item) => item.text.startsWith(line.text))) continue;
+            seen.add(line.text);
+            merged.push(line);
           }
           const last = merged[merged.length - 1];
           if (last) lastTextRef.current = last.text;
@@ -165,7 +217,7 @@ export function CaptureCard({
     return () => {
       alive = false;
     };
-  }, [sessionId]);
+  }, [sessionId, transcriptRefreshKey, rt?.captureAttached]);
 
   useEffect(() => {
     if (!latestRaw || latestRaw === lastTextRef.current) return;
@@ -195,7 +247,12 @@ export function CaptureCard({
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
   };
 
-  const showTranscriptArea = attachedRuntime || lines.length > 0;
+  const hasSessionChunks =
+    runtimeShown && rt !== null && rt.sessionId !== null && rt.chunkCount > 0;
+  const showTranscriptArea =
+    attachedRuntime ||
+    lines.length > 0 ||
+    (hasSessionChunks && (rt?.state === 'GENERATING' || rt?.state === 'SAVED'));
 
   /* Last error — never swallow real errors. */
   const lastError =
@@ -345,7 +402,7 @@ export function CaptureCard({
               ) : (
                 <div className="mt-auto pb-0.5">
                   <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
-                    Listening for speech…
+                    {attachedRuntime ? 'Listening for speech…' : 'Finishing transcript…'}
                   </TextShimmer>
                 </div>
               )}

@@ -40,6 +40,7 @@ import {
   type TranslatorInput,
 } from '../src/adapters';
 import type { Engine as EngineInstance, EngineOptions } from '../src/background/engine';
+import { loadSessionBundle } from '../src/workspace/data';
 
 type EngineModule = typeof import('../src/background/engine');
 let EngineClass: EngineModule['Engine'];
@@ -886,6 +887,12 @@ describe('rolling chunk transcription', () => {
     expect(note?.version).toBe(1);
     expect(note?.chunkCount).toBe(1);
     expect(env.runtime().state).toBe('SAVED');
+
+    // The workspace transcript bundle includes the final chunk's words too.
+    const bundle = await loadSessionBundle(sessionId);
+    expect(bundle?.transcript.length ?? 0).toBeGreaterThan(0);
+    const transcriptText = (bundle?.transcript ?? []).map((entry) => entry.text).join(' ');
+    expect(transcriptText).toContain(chunks[0]?.transcriptText ?? '');
   });
 
   it('skips the rolling queue when a chunk is already transcribed', async () => {
