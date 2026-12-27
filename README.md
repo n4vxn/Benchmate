@@ -15,6 +15,10 @@ Benchmate is a Chrome extension that listens along while you watch videos or lis
 
 Try it at [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/).
 
+## Demo
+
+Watch the [Benchmate demo video](demo/benchmate-demo.mp4) (`57s`, `1080p`).
+
 ## Problem
 
 Students and self-learners who watch lectures in Indian languages constantly have to pause every few seconds to take notes. Most existing note tools break the moment a teacher switches between Hindi, Tamil, Malayalam, or Kannada and English mid-sentence, leaving learners either switching back to English or writing everything manually.
@@ -24,7 +28,7 @@ Students and self-learners who watch lectures in Indian languages constantly hav
 - **22 Indian languages plus English:** Transcribes live in the spoken language, including natural code-mixed speech like Hinglish and Tanglish, with notes translated into your preferred language.
 - **Structured notes:** Filters out filler and ads to turn lectures into clean, editable Markdown notes with timestamped takeaways.
 - **Quizzes & Anki cards:** Generates active-recall questions and Anki cards automatically from every session.
-- **Audio-first revision:** Play spoken Audio Notes, a 2-voice podcast recap (Aditya and Ritu), or hands-free Audio Drill across 11 Indian voice languages.
+- **Audio-first revision:** Play spoken Audio Notes, a 2-voice podcast recap (Aditya and Ritu), or hands-free Audio Drill across 10 Indian languages and English.
 - **Knowledge graph:** Links concepts and related lectures together across your study library.
 - **Text & voice chat:** Ask questions across one lecture or your entire library with timestamp citations, by typing or speaking.
 - **Visual snapshots:** Save key video frames with timestamps while you watch so you can jump straight back to what was on screen.
