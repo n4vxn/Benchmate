@@ -116,7 +116,6 @@ export function ChatTab({ bundle, onOpenCitation, prefill }: ChatTabProps) {
         onCitationClick={onOpenCitation}
         citationHref={youtubeCitationHref}
         placeholder="Ask about this lecture…"
-        notice="Powered by EmbeddingGemma 2 and Sarvam 105B"
         persistence={persistence}
         prefill={prefill}
       />

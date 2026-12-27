@@ -62,7 +62,6 @@ import { AiStatus } from '@/components/rare/ai-status';
 import { GlowOrb } from '@/components/rare/glow-orb';
 import { StreamingResponse } from '@/components/rare/streaming-response';
 import {
-  AgentAvatar,
   ContextCards,
   PromptBar,
   ThinkingTrace,
@@ -265,7 +264,11 @@ const ORB_COLORS = ['#f08a55', '#f6c177', '#e58aa4'];
 function AssistantAvatar({ thinking = false }: { thinking?: boolean }) {
   return (
     <MessageAvatar className="mt-0.5 size-7 min-w-0 self-start group-has-data-[slot=message-footer]/message:translate-y-0">
-      <AgentAvatar name="Benchmate" size={28} thinking={thinking} className="ring-1 ring-[var(--border-subtle)]" />
+      <img
+        src="/icons/icon32.png"
+        alt="Benchmate"
+        className={`size-6 rounded-[7px] object-cover ring-1 ring-[var(--border-subtle)] ${thinking ? 'opacity-70' : ''}`}
+      />
     </MessageAvatar>
   );
 }
@@ -309,7 +312,7 @@ function streamTiming(text: string): { durationMs: number; speed: number } {
 }
 
 const TRACE_LABELS = [
-  'Searching with EmbeddingGemma 2',
+  'Searching your lecture',
   'Reading notes & moments',
   'Writing answer',
 ] as const;
@@ -672,8 +675,6 @@ export function ChatConversation({
           placeholder={placeholder}
           busy={pending}
           sourceLabel={scopeLabel === 'your library' ? 'Whole library' : 'This session'}
-          modelLabel="EmbeddingGemma 2"
-          hint="Type or tap mic to ask"
         />
       </div>
       <VoiceMicButton
@@ -692,9 +693,6 @@ export function ChatConversation({
             <div className="@container mx-auto my-auto flex w-full max-w-[760px] flex-col items-center gap-0">
               <p className="sr-only">{intro}</p>
               <div className="flex max-w-[560px] flex-col items-center gap-3 text-center">
-                <span className="session-hero-orb -mb-1 inline-flex" aria-hidden="true">
-                  <GlowOrb size={76} state="idle" colors={ORB_COLORS} rim="#d95f33" aria-hidden="true" />
-                </span>
                 <TextReveal
                   as="h2"
                   text="Ask me anything."
@@ -763,10 +761,7 @@ export function ChatConversation({
   );
 
   const toolbar = persistence ? (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-2.5">
-      <span className="text-[11.5px] font-medium text-[var(--text-tertiary)] tabular-nums">
-        {messages.length} saved {messages.length === 1 ? 'message' : 'messages'} · this device only
-      </span>
+    <div className="flex shrink-0 items-center justify-end gap-2 border-b border-[var(--border-subtle)] px-5 py-2">
       <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
         <AlertDialogTrigger asChild>
           <Button

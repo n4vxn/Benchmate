@@ -42,7 +42,6 @@ import { ActionSwapBlurIcon } from '@/components/beui/action-swap-blur';
 import { TextReveal } from '@/components/beui/text-reveal';
 import { TextShimmer } from '@/components/beui/text-shimmer';
 import { AiStatus, type AiStatusState } from '@/components/rare/ai-status';
-import { GlowOrb } from '@/components/rare/glow-orb';
 import { VoiceMicButton } from '../session/VoiceMicButton';
 import { cn } from '@/lib/utils';
 
@@ -77,8 +76,8 @@ const SUGGESTION_STYLES = [
 ] as const;
 
 const PROMPT_SOURCE_LABEL = 'Whole library';
-const PROMPT_MODEL_LABEL = 'EmbeddingGemma 2';
-const PROMPT_HINT = 'Type or tap mic to ask';
+const PROMPT_MODEL_LABEL = '';
+const PROMPT_HINT = '';
 
 function suggestionParts(suggestion: string, index: number): { title: string; hint: string } {
   const style = SUGGESTION_STYLES[index % SUGGESTION_STYLES.length];
@@ -300,19 +299,6 @@ export function GlobalChatConversation({
               <MessageScrollerContent className="min-h-full px-5 py-8 sm:px-8">
                 <div className="@container mx-auto my-auto flex w-full max-w-[760px] flex-col items-center gap-0">
                   <div className="flex max-w-[560px] flex-col items-center gap-3 text-center">
-                    {/* Rare UI GlowOrb — decorative, never blocks clicks. */}
-                    <div
-                      className="pointer-events-none -mt-3 -mb-4 flex items-center justify-center"
-                      aria-hidden="true"
-                    >
-                      <GlowOrb
-                        state="idle"
-                        size={76}
-                        colors={['#f2a77f', '#f6d5ba', '#d95f33']}
-                        rim="#d95f33"
-                        className="pointer-events-none"
-                      />
-                    </div>
                     <TextReveal
                       as="h2"
                       text="Ask me anything."
