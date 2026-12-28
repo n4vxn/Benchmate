@@ -1512,6 +1512,11 @@ body {
   min-height: 0 !important;
 }
 
+.tb-dash [data-slot='sidebar-container'] {
+  top: var(--tb-top-h, 89px) !important;
+  height: calc(100vh - var(--tb-top-h, 89px)) !important;
+}
+
 .tb-dash-loading {
   display: flex;
   align-items: center;
@@ -1827,8 +1832,17 @@ body {
 }
 
 .tb-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 80;
   background: #0f0f0f;
   border-bottom: 1px solid #272727;
+}
+
+.tb-shell {
+  padding-top: var(--tb-top-h, 89px);
 }
 
 /* Tab strip */
