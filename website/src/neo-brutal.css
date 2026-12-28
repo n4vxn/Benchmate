@@ -1,0 +1,555 @@
+/* ==========================================================================
+   Benchmate Landing Page — Poster Yellow (#FFDE59) Blueprint Neo-Brutalist Skin
+   Matches the user's yellow dashed-grid neo-brutalist logo aesthetic.
+   Isolated in this single file — delete 1 line in website.css to revert.
+   ========================================================================== */
+
+:root {
+  --nb-ink: #222522;
+  --nb-yellow: #f6f5f0;
+  --nb-yellow-soft: #eef6f0;
+  --nb-paper: #ffffff;
+  --nb-white: #ffffff;
+  --nb-terracotta: #a8d5ba;
+  --nb-mint: #a8d5ba;
+  --nb-lavender: #e4ede7;
+  --nb-peach: #f0ece3;
+  --nb-shadow-xs: 2px 2px 0 var(--nb-ink);
+  --nb-shadow-sm: 4px 4px 0 var(--nb-ink);
+  --nb-shadow-md: 6px 6px 0 var(--nb-ink);
+  --nb-shadow-lg: 9px 9px 0 var(--nb-ink);
+  --nb-display: 'Syne', 'Space Grotesk', system-ui, sans-serif;
+  --nb-subhead: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --nb-mono: 'Space Mono', ui-monospace, monospace;
+}
+
+/* Let the poster yellow dashed blueprint grid shine through the root wrapper */
+#root > div.min-h-screen {
+  background: transparent !important;
+}
+
+/* Signature Poster Yellow (#FFDE59) + Dashed Blueprint Grid background */
+html,
+body {
+  background-color: var(--nb-yellow) !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23141411' stroke-opacity='0.28' stroke-width='1' stroke-dasharray='4 4'/%3E%3C/svg%3E") !important;
+  background-size: 64px 64px !important;
+  color: var(--nb-ink) !important;
+}
+
+/* Neo-brutalist Font Pairing: Syne (800) + Space Grotesk (700) + Inter + Space Mono */
+#overview h1,
+#how-it-works h2,
+#features h2,
+#languages h2,
+#models h2,
+#faq h2,
+main > section:last-of-type h2,
+header > div > a span.font-serif,
+footer span.font-serif {
+  font-family: var(--nb-display) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.035em !important;
+}
+
+#overview h1 .italic {
+  font-style: normal !important;
+}
+
+#how-it-works h3,
+#features [data-slot="card"] .font-serif,
+#models .divide-y > div > span:nth-child(2),
+.bm-faq-item button,
+[role="dialog"] h2,
+header nav a {
+  font-family: var(--nb-subhead) !important;
+}
+
+main section > div > p[class*="uppercase"],
+main section > div > div > p[class*="uppercase"],
+#features p[class*="uppercase"],
+#faq p[class*="uppercase"],
+#how-it-works .divide-y > div > span:first-child,
+#models .divide-y > div > span:first-child,
+#features span.rounded-full,
+footer > div > span:nth-child(2),
+[data-slot="badge"] {
+  font-family: var(--nb-mono) !important;
+}
+
+/* Bold ink sticky header */
+header.sticky {
+  background: var(--nb-yellow) !important;
+  backdrop-filter: none !important;
+  border-bottom: 3px solid var(--nb-ink) !important;
+}
+
+header nav a {
+  color: var(--nb-ink) !important;
+  font-weight: 700 !important;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  transition: border-color 110ms ease, background 110ms ease, transform 110ms ease, box-shadow 110ms ease;
+}
+header nav a:hover {
+  background: var(--nb-white);
+  border-color: var(--nb-ink);
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: var(--nb-shadow-xs);
+}
+
+header a img {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Hero blueprint frame accents: pixel checkerboard (top-right) + diagonal stripes (bottom-left) */
+#overview {
+  position: relative;
+  overflow: clip;
+}
+#overview::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  right: 28px;
+  width: 96px;
+  height: 96px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%23141411'%3E%3Crect x='32' y='0' width='16' height='16'/%3E%3Crect x='64' y='0' width='16' height='16'/%3E%3Crect x='48' y='16' width='16' height='16'/%3E%3Crect x='80' y='16' width='16' height='16'/%3E%3Crect x='64' y='32' width='16' height='16'/%3E%3Crect x='80' y='48' width='16' height='16'/%3E%3Crect x='80' y='80' width='16' height='16'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  pointer-events: none;
+  opacity: 0.92;
+}
+#overview::after {
+  content: '';
+  position: absolute;
+  bottom: 18px;
+  left: 24px;
+  width: 96px;
+  height: 96px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3CclipPath id='t'%3E%3Cpolygon points='0,0 0,96 96,96'/%3E%3C/clipPath%3E%3Cg clip-path='url(%23t)' stroke='%23141411' stroke-width='7'%3E%3Cline x1='-10' y1='10' x2='96' y2='116'/%3E%3Cline x1='-10' y1='28' x2='78' y2='116'/%3E%3Cline x1='-10' y1='46' x2='60' y2='116'/%3E%3Cline x1='-10' y1='64' x2='42' y2='116'/%3E%3Cline x1='-10' y1='82' x2='24' y2='116'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  pointer-events: none;
+  opacity: 0.92;
+}
+@media (max-width: 767px) {
+  #overview::before,
+  #overview::after {
+    display: none;
+  }
+}
+
+/* Subtle Indian / Devanagari editorial touch above hero headline */
+#overview > div::before {
+  content: 'सुनो • समझो • सीखो';
+  display: inline-block;
+  margin-bottom: 18px;
+  padding: 5px 14px;
+  background: var(--nb-white);
+  color: var(--nb-ink);
+  border: 2.5px solid var(--nb-ink);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: var(--nb-shadow-xs);
+}
+
+/* Hero sticker accent — crisp dark ink badge popping against bright yellow */
+#overview h1 .italic {
+  display: inline-block !important;
+  color: var(--nb-ink) !important;
+  background: var(--nb-terracotta);
+  border: 3px solid var(--nb-ink);
+  border-radius: 14px;
+  padding: 2px 18px 6px;
+  margin-top: 12px !important;
+  box-shadow: 6px 6px 0 var(--nb-ink);
+  transform: rotate(-1.2deg);
+}
+
+#overview p {
+  color: var(--nb-ink) !important;
+  font-weight: 500;
+}
+
+/* Eyebrow section labels as bold white/ink sticker pills */
+main section > div > p[class*="uppercase"],
+main section > div > div > p[class*="uppercase"],
+#features p[class*="uppercase"],
+#faq p[class*="uppercase"] {
+  display: inline-block;
+  background: var(--nb-white);
+  color: var(--nb-ink) !important;
+  border: 2.5px solid var(--nb-ink);
+  border-radius: 8px;
+  padding: 3px 11px;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  box-shadow: var(--nb-shadow-xs);
+}
+
+/* Bold section rules across entire page */
+main > section[class*="border-b"] {
+  border-bottom: 3px solid var(--nb-ink) !important;
+}
+
+/* Universal neo-brutalist buttons */
+header a[href*="sandbox"],
+#overview a[href*="sandbox"],
+#overview button,
+main > section:last-of-type a[href*="sandbox"],
+main > section:last-of-type button,
+[role="dialog"] a,
+[role="dialog"] button {
+  border: 2.5px solid var(--nb-ink) !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  box-shadow: var(--nb-shadow-sm) !important;
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 110ms ease !important;
+}
+
+#overview a[href*="sandbox"],
+header a[href*="sandbox"],
+main > section:last-of-type a[href*="sandbox"],
+[role="dialog"] a[download] {
+  background: var(--nb-terracotta) !important;
+  color: var(--nb-ink) !important;
+}
+#overview a[href*="sandbox"]:hover,
+header a[href*="sandbox"]:hover,
+main > section:last-of-type a[href*="sandbox"]:hover,
+[role="dialog"] a[download]:hover {
+  background: #92c8a7 !important;
+  transform: translate(-2px, -2px);
+  box-shadow: var(--nb-shadow-md) !important;
+}
+#overview a[href*="sandbox"]:active,
+header a[href*="sandbox"]:active,
+main > section:last-of-type a[href*="sandbox"]:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--nb-ink) !important;
+}
+
+#overview button,
+main > section:last-of-type button,
+[role="dialog"] a[href*="sandbox"] {
+  background: var(--nb-white) !important;
+  color: var(--nb-ink) !important;
+}
+#overview button:hover,
+main > section:last-of-type button:hover,
+[role="dialog"] a[href*="sandbox"]:hover {
+  background: var(--nb-paper) !important;
+  transform: translate(-2px, -2px);
+  box-shadow: var(--nb-shadow-md) !important;
+}
+#overview button:active,
+main > section:last-of-type button:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--nb-ink) !important;
+}
+
+header .bm-learn {
+  border: 2.5px solid var(--nb-ink) !important;
+  border-radius: 10px !important;
+  background: var(--nb-white) !important;
+  color: var(--nb-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--nb-shadow-xs) !important;
+}
+header .bm-learn:hover {
+  background: var(--nb-paper) !important;
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: var(--nb-shadow-sm) !important;
+}
+
+/* Hero video MacBook frame + interactive Product replica window
+   Matches the smooth 16px curve + clean offset shadow of the feature cards */
+section[aria-label="Benchmate demo video"] .overflow-hidden,
+#product .overflow-hidden.rounded-2xl {
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--nb-shadow-lg) !important;
+  background: var(--nb-white) !important;
+  background-clip: padding-box !important;
+}
+
+section[aria-label="Benchmate demo video"] .overflow-hidden > div:first-child,
+#product .overflow-hidden.rounded-2xl > div:first-child {
+  background: var(--nb-mint) !important;
+  border-bottom: 3px solid var(--nb-ink) !important;
+  border-radius: 13px 13px 0 0 !important;
+}
+
+section[aria-label="Benchmate demo video"] .overflow-hidden > div:first-child span,
+#product .overflow-hidden.rounded-2xl > div:first-child span {
+  border: 1.5px solid var(--nb-ink) !important;
+}
+
+/* Surface switcher tab bar (Study Workspace | Live Side Panel) */
+.bm-surface-tabs.t-tabs {
+  --tabs-bar-bg: #ffffff;
+  --tabs-text-muted: #52504a;
+  --tabs-text-active: #ffffff;
+  border: 2.5px solid var(--nb-ink) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--nb-shadow-sm) !important;
+}
+.bm-surface-tabs .t-tab {
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+  border: 2px solid transparent;
+}
+.bm-surface-tabs .t-tab[aria-selected="true"] {
+  background: var(--nb-ink) !important;
+  border-color: var(--nb-ink) !important;
+  color: var(--nb-yellow) !important;
+}
+.bm-surface-tabs .t-tabs-pill {
+  display: none !important;
+}
+
+/* HOW IT WORKS — 4 bold white neo-brutalist cards on yellow dashed grid */
+#how-it-works .divide-y {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#how-it-works .divide-y > div {
+  background: var(--nb-white) !important;
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 14px !important;
+  padding: 22px 24px !important;
+  box-shadow: var(--nb-shadow-md) !important;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+#how-it-works .divide-y > div:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--nb-ink) !important;
+}
+#how-it-works .divide-y > div > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 36px;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  color: var(--nb-ink) !important;
+  border: 2.5px solid var(--nb-ink);
+  border-radius: 9px;
+  box-shadow: var(--nb-shadow-xs);
+}
+#how-it-works .divide-y > div:nth-child(1) > span:first-child { background: var(--nb-yellow); }
+#how-it-works .divide-y > div:nth-child(2) > span:first-child { background: var(--nb-mint); }
+#how-it-works .divide-y > div:nth-child(3) > span:first-child { background: var(--nb-lavender); }
+#how-it-works .divide-y > div:nth-child(4) > span:first-child { background: var(--nb-peach); }
+
+/* FEATURES — clean warm white paper contrast band with bold ink borders */
+#features {
+  background-color: var(--nb-paper) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M48 0H0V48' fill='none' stroke='%23141411' stroke-opacity='0.10' stroke-width='1' stroke-dasharray='3 3'/%3E%3C/svg%3E") !important;
+  background-size: 48px 48px !important;
+}
+#features .rounded-2xl.border,
+#features .sm\:rounded-3xl.border {
+  background: var(--nb-white) !important;
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--nb-shadow-lg) !important;
+}
+#features button {
+  border: 2px solid var(--nb-ink) !important;
+  border-radius: 9px !important;
+  font-weight: 700 !important;
+  box-shadow: var(--nb-shadow-xs) !important;
+}
+#features span.rounded-full {
+  border: 2px solid var(--nb-ink) !important;
+  background: var(--nb-yellow) !important;
+  color: var(--nb-ink) !important;
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+}
+
+/* Audio & AI Trace Band */
+main [data-slot="card"],
+main section:not(#product) .rounded-2xl.border {
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--nb-shadow-md) !important;
+  background: var(--nb-white) !important;
+}
+
+/* LANGUAGES — crisp white sticker pills directly on poster yellow grid! */
+#languages {
+  background: transparent !important;
+}
+#languages p {
+  color: var(--nb-ink) !important;
+  font-weight: 600;
+}
+#languages [data-slot="badge"],
+#languages span[class*="rounded-full"] {
+  border: 2.5px solid var(--nb-ink) !important;
+  border-radius: 10px !important;
+  background: var(--nb-white) !important;
+  color: var(--nb-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--nb-shadow-xs) !important;
+  transition: transform 110ms ease, box-shadow 110ms ease, background 110ms ease;
+}
+#languages [data-slot="badge"]:hover {
+  background: var(--nb-ink) !important;
+  color: var(--nb-yellow) !important;
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: var(--nb-shadow-sm) !important;
+}
+
+/* MODELS — chunky white table card on warm paper dashed grid */
+#models {
+  background-color: var(--nb-paper) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M48 0H0V48' fill='none' stroke='%23141411' stroke-opacity='0.10' stroke-width='1' stroke-dasharray='3 3'/%3E%3C/svg%3E") !important;
+  background-size: 48px 48px !important;
+}
+#models .overflow-hidden.rounded-2xl {
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--nb-shadow-lg) !important;
+  background: var(--nb-white) !important;
+}
+#models .divide-y > div {
+  border-color: var(--nb-ink) !important;
+  border-width: 0 0 2px 0 !important;
+  transition: background 110ms ease;
+}
+#models .divide-y > div:last-child {
+  border-bottom: 0 !important;
+}
+#models .divide-y > div:hover {
+  background: var(--nb-yellow-soft);
+}
+#models .divide-y > div > span:first-child {
+  border: 2px solid var(--nb-ink) !important;
+  border-radius: 8px !important;
+  background: var(--nb-terracotta) !important;
+  color: var(--nb-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--nb-shadow-xs);
+}
+
+/* FAQ — crisp stacked white cards on blueprint grid */
+#faq .border-y {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+}
+#faq .divide-y > div.bm-faq-item,
+.bm-faq-item {
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 12px !important;
+  background: var(--nb-white) !important;
+  box-shadow: var(--nb-shadow-sm) !important;
+  padding: 0 18px;
+  margin-bottom: 12px;
+  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+.bm-faq-item:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: var(--nb-shadow-md) !important;
+}
+#faq .divide-y > div.bm-faq-item[data-open="true"],
+.bm-faq-item[data-open="true"] {
+  background: var(--nb-mint) !important;
+}
+.bm-faq-item[data-open="true"] button,
+.bm-faq-item[data-open="true"] .t-acc-panel p,
+.bm-faq-item[data-open="true"] svg {
+  color: var(--nb-ink) !important;
+}
+.bm-faq-item button {
+  font-weight: 700 !important;
+  color: var(--nb-ink) !important;
+}
+
+/* FINAL CTA ("Open a lecture and try it") — bold white card on yellow grid */
+main > section:last-of-type {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+main > section:last-of-type > div {
+  background: var(--nb-white) !important;
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--nb-shadow-lg) !important;
+  padding: 36px 36px !important;
+}
+main > section:last-of-type p {
+  color: var(--nb-ink) !important;
+  font-weight: 500;
+}
+
+/* FOOTER — solid black ink band with yellow badge & terracotta-shadowed links */
+footer {
+  background: var(--nb-ink) !important;
+  color: var(--nb-white) !important;
+  border-top: 3px solid var(--nb-ink) !important;
+}
+footer > div {
+  color: var(--nb-white) !important;
+}
+footer span.font-serif {
+  color: var(--nb-yellow) !important;
+}
+footer img {
+  border: 2px solid var(--nb-yellow);
+}
+footer > div > span:nth-child(2) {
+  background: var(--nb-terracotta);
+  color: var(--nb-ink);
+  font-weight: 700;
+  font-size: 12px;
+  border: 2px solid var(--nb-white);
+  border-radius: 8px;
+  padding: 5px 12px;
+}
+footer a {
+  color: var(--nb-ink) !important;
+  background: var(--nb-white);
+  border: 2px solid var(--nb-white);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 var(--nb-terracotta);
+  transition: transform 110ms ease, box-shadow 110ms ease, background 110ms ease;
+}
+footer a:hover {
+  background: var(--nb-yellow);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--nb-terracotta);
+}
+
+/* Install modal dialog */
+[role="dialog"] {
+  border: 3px solid var(--nb-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--nb-shadow-lg) !important;
+  background: var(--nb-yellow) !important;
+}
+
+/* Keep inner interactive replica frame clean & legible */
+#product .overflow-hidden.rounded-2xl [data-slot="card"],
+#product .overflow-hidden.rounded-2xl .rounded-2xl.border {
+  box-shadow: none !important;
+  border-width: 1px !important;
+}
+
+/* Crisp ink selection */
+::selection {
+  background: var(--nb-ink);
+  color: var(--nb-yellow);
+}

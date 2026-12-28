@@ -3,6 +3,7 @@
 @source "../src";
 @source "../index.html";
 @source "../../src/components";
+@import "./neo-brutal.css";
 
 html {
   scroll-behavior: smooth;
