@@ -1517,6 +1517,14 @@ body {
   height: calc(100vh - var(--tb-top-h, 89px)) !important;
 }
 
+/* Ensure Workspace dialogs (e.g. Settings) render above .tb-dash (z-index: 60) */
+body:has(.tb-dash) [data-slot='dialog-overlay'] {
+  z-index: 120 !important;
+}
+body:has(.tb-dash) [data-slot='dialog-content'] {
+  z-index: 121 !important;
+}
+
 .tb-dash-loading {
   display: flex;
   align-items: center;
