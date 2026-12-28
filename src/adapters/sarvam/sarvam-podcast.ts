@@ -48,18 +48,20 @@ export interface PodcastRecapResult {
 export const MAX_PODCAST_NOTE_CHARS = 24_000;
 export const SARVAM_PODCAST_TTS_CONCURRENCY = 3;
 
-const PODCAST_SYSTEM_PROMPT = `You write short, engaging, natural 2-speaker study recap dialogues based strictly on the provided lecture notes.
+const PODCAST_SYSTEM_PROMPT = `You write warm, engaging, natural 2-speaker spoken study recaps based strictly on the provided lecture notes.
 Return ONLY valid JSON with this shape:
 {
   "title": "Short recap title",
   "turns": [
-    { "speaker": "tutor", "text": "1-2 short conversational sentences" },
+    { "speaker": "tutor", "text": "1-2 natural spoken sentences" },
     { "speaker": "learner", "text": "1-2 curious follow-up sentences" }
   ]
 }
 Rules:
 - Exactly 6 to 8 turns alternating between "tutor" and "learner".
-- Turn 1 MUST open with a brief, warm 1-sentence introduction that names the lecture topic and gives immediate context (e.g. "Hey everyone, today we're doing a quick recap of [lecture topic]..."), written naturally in the requested language.
+- Turn 1 MUST open with a warm, natural 1-sentence introduction naming the lecture topic and setting context (like a real host opening a show).
+- Write for the EAR, not the page: NEVER read section headings like "Overview", "Key Takeaways", or "Core Formulas", and NEVER read bullet points mechanically.
+- Weave facts, formulas, and examples into flowing storytelling and genuine back-and-forth curiosity.
 - Keep each turn concise (under 28 words) so the whole audio recap is ~45-60 seconds.
 - Sound like two real friends/study partners, not a textbook. No markdown, no stage directions, no emojis.`;
 
@@ -134,7 +136,7 @@ export function parsePodcastScript(rawContent: string, fallbackTitle: string): {
 
   const title = typeof parsed?.title === 'string' && parsed.title.trim()
     ? parsed.title.trim()
-    : `${fallbackTitle} — Quick Recap`;
+    : `${fallbackTitle} - Quick Recap`;
   return { title, turns };
 }
 

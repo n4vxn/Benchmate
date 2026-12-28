@@ -177,45 +177,45 @@
   --surface-rail: #f5f4ef;
   --surface-topbar: #fbfaf8;
   --surface-page: #ffffff;
-  --surface-panel: #fdfcf9;
+  --surface-panel: #f6f5f0;
   --surface-card: #ffffff;
   --surface-elevated: #ffffff;
   --surface-popover: #ffffff;
-  --surface-subtle: #f5f4ef;
-  --surface-hover: #f1efe9;
-  --surface-active: #edeae3;
-  --surface-selected: #f3f1eb;
-  --surface-inset: #f8f7f3;
-  --surface-overlay: rgb(28 27 24 / 0.32);
+  --surface-subtle: #eef2ee;
+  --surface-hover: #e7efe9;
+  --surface-active: #dceade;
+  --surface-selected: #e6f3eb;
+  --surface-inset: #f6f5f0;
+  --surface-overlay: rgb(34 37 34 / 0.32);
 
-  --border-subtle: #eeece6;
-  --border-default: #e6e3dc;
-  --border-strong: #d7d3ca;
-  --border-focus: #252520;
+  --border-subtle: #e5e8e3;
+  --border-default: #d6dbd4;
+  --border-strong: #c2c9c0;
+  --border-focus: #222522;
 
-  --text-primary: #252520;
-  --text-secondary: #6e6b64;
-  --text-tertiary: #9b978e;
+  --text-primary: #222522;
+  --text-secondary: #4e544e;
+  --text-tertiary: #737a73;
   --text-inverse: #ffffff;
-  --text-on-accent: #ffffff;
-  --text-link: #252520;
+  --text-on-accent: #222522;
+  --text-link: #222522;
 
-  --accent: #d95f33;
-  --accent-hover: #bd4c24;
-  --accent-soft: #fbeae2;
-  --accent-softer: #fdf5f0;
-  --accent-border: #f0cebd;
-  --accent-gradient: linear-gradient(135deg, #f2a77f 0%, #d95f33 100%);
+  --accent: #a8d5ba;
+  --accent-hover: #92c8a7;
+  --accent-soft: #e6f3eb;
+  --accent-softer: #f1f8f3;
+  --accent-border: #222522;
+  --accent-gradient: linear-gradient(135deg, #a8d5ba 0%, #8cc6a3 100%);
 
-  /* Pill navigation (light): muted inactive pills, black active pill */
-  --segmented-bg: #f1efe9;
-  --segmented-bg-hover: #e9e6df;
-  --segmented-fg: #6e6b64;
-  --segmented-active-bg: #252520;
-  --segmented-active-fg: #ffffff;
-  --action-primary: #252520;
-  --action-primary-hover: #34312c;
-  --action-primary-fg: #ffffff;
+  /* Pill navigation (Sage & Oat neo-brutal): muted inactive pills, sage/ink active pill */
+  --segmented-bg: #ffffff;
+  --segmented-bg-hover: #eef6f0;
+  --segmented-fg: #4e544e;
+  --segmented-active-bg: #a8d5ba;
+  --segmented-active-fg: #222522;
+  --action-primary: #a8d5ba;
+  --action-primary-hover: #92c8a7;
+  --action-primary-fg: #222522;
 
   /* Pastel icon tiles & surfaces from the Sarvam dashboard aesthetic */
   --tile-cream: #f6f0e4;

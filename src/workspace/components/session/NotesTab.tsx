@@ -124,6 +124,45 @@ function writePersonalNotes(sessionId: string, value: string): boolean {
   }
 }
 
+interface PersonalNoteEntry {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: number;
+}
+
+function personalNotesListKey(sessionId: string): string {
+  return `ambient-notes.workspace.personalNotesList.${sessionId}`;
+}
+
+function readPersonalNotesList(sessionId: string): PersonalNoteEntry[] {
+  try {
+    const raw = window.localStorage.getItem(personalNotesListKey(sessionId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.filter(
+          (item): item is PersonalNoteEntry =>
+            item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.body === 'string',
+        );
+      }
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  const legacy = readPersonalNotes(sessionId);
+  return [{ id: 'default', title: 'Note 1', body: legacy, updatedAt: Date.now() }];
+}
+
+function writePersonalNotesList(sessionId: string, entries: PersonalNoteEntry[]): boolean {
+  try {
+    window.localStorage.setItem(personalNotesListKey(sessionId), JSON.stringify(entries));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Effective markdown for a saved version: the user's override, else generated. */
 function effectiveRecordMarkdown(record: NoteRecord | null): string {
   if (!record) return '';
@@ -295,10 +334,24 @@ export function NotesTab({
     return () => window.clearInterval(id);
   }, [onReloadBundle, regenerating]);
 
+  const [personalNotesList, setPersonalNotesList] = useState<PersonalNoteEntry[]>(() =>
+    readPersonalNotesList(sessionId),
+  );
+  const [activePersonalId, setActivePersonalId] = useState<string>(
+    () => readPersonalNotesList(sessionId)[0]?.id ?? 'default',
+  );
+  const [renamingPersonalId, setRenamingPersonalId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
   // Load the right personal notes when the session changes; reset version/edit state.
   useEffect(() => {
+    const loaded = readPersonalNotesList(sessionId);
     setNotesView('generated');
-    setText(readPersonalNotes(sessionId));
+    setPersonalNotesList(loaded);
+    setActivePersonalId(loaded[0]?.id ?? 'default');
+    setText(loaded[0]?.body ?? readPersonalNotes(sessionId));
+    setRenamingPersonalId(null);
+    setRenameDraft('');
     setSaveError(false);
     setSelectedNoteId(null);
     setEditing(false);
@@ -306,6 +359,62 @@ export function NotesTab({
     setSelectionText('');
     setAwaitingRegen((current) => (current && current.sessionId === sessionId ? current : null));
   }, [sessionId]);
+
+  const handleSelectPersonalNote = useCallback(
+    (entry: PersonalNoteEntry) => {
+      setActivePersonalId(entry.id);
+      setText(entry.body);
+      setRenamingPersonalId(null);
+    },
+    [],
+  );
+
+  const handleAddPersonalNote = useCallback(() => {
+    const nextNum = personalNotesList.length + 1;
+    const entry: PersonalNoteEntry = {
+      id: `note-${Date.now()}`,
+      title: `Note ${nextNum}`,
+      body: '',
+      updatedAt: Date.now(),
+    };
+    const nextList = [...personalNotesList, entry];
+    setPersonalNotesList(nextList);
+    setActivePersonalId(entry.id);
+    setText('');
+    setSaveError(!writePersonalNotesList(sessionId, nextList));
+    textareaRef.current?.focus();
+  }, [personalNotesList, sessionId]);
+
+  const handleDeletePersonalNote = useCallback(
+    (id: string) => {
+      const remaining = personalNotesList.filter((n) => n.id !== id);
+      const nextList =
+        remaining.length > 0
+          ? remaining
+          : [{ id: `note-${Date.now()}`, title: 'Note 1', body: '', updatedAt: Date.now() }];
+      setPersonalNotesList(nextList);
+      const nextActive = nextList[0];
+      setActivePersonalId(nextActive.id);
+      setText(nextActive.body);
+      writePersonalNotes(sessionId, nextActive.body);
+      setSaveError(!writePersonalNotesList(sessionId, nextList));
+    },
+    [personalNotesList, sessionId],
+  );
+
+  const handleCommitRename = useCallback(
+    (id: string) => {
+      const cleaned = renameDraft.trim();
+      setRenamingPersonalId(null);
+      if (!cleaned) return;
+      const nextList = personalNotesList.map((n) =>
+        n.id === id ? { ...n, title: cleaned, updatedAt: Date.now() } : n,
+      );
+      setPersonalNotesList(nextList);
+      setSaveError(!writePersonalNotesList(sessionId, nextList));
+    },
+    [personalNotesList, renameDraft, sessionId],
+  );
 
   // Leaving edit mode whenever the targeted version or its override changes.
   useEffect(() => {
@@ -411,9 +520,15 @@ export function NotesTab({
     (event: ChangeEvent<HTMLTextAreaElement>) => {
       const value = event.target.value;
       setText(value);
-      setSaveError(!writePersonalNotes(sessionId, value));
+      const nextList = personalNotesList.map((n) =>
+        n.id === activePersonalId ? { ...n, body: value, updatedAt: Date.now() } : n,
+      );
+      setPersonalNotesList(nextList);
+      const ok1 = writePersonalNotesList(sessionId, nextList);
+      const ok2 = activePersonalId === nextList[0]?.id ? writePersonalNotes(sessionId, value) : true;
+      setSaveError(!(ok1 && ok2));
     },
-    [sessionId],
+    [activePersonalId, personalNotesList, sessionId],
   );
 
   const handleCopy = useCallback(async () => {
@@ -431,7 +546,7 @@ export function NotesTab({
         copyTimer.current = null;
       }, 1800);
     } catch {
-      toast.error("Couldn't copy the generated note — clipboard access is unavailable here.");
+      toast.error("Couldn't copy the generated note. Clipboard access is unavailable here.");
     }
   }, [displayMarkdown]);
 
@@ -450,14 +565,14 @@ export function NotesTab({
   const handleSaveEdit = useCallback(async () => {
     if (!editableRecord || savingEdit) return;
     if (editDraft.trim().length === 0) {
-      toast.error('The note cannot be empty — add some markdown or cancel.');
+      toast.error('The note cannot be empty. Add some markdown or cancel.');
       return;
     }
     setSavingEdit(true);
     try {
       const updated = await updateNoteContent(editableRecord.id, { userEditedMarkdown: editDraft });
       if (!updated) {
-        toast.error('Could not save your edits — this version may have been deleted.');
+        toast.error('Could not save your edits. This version may have been deleted.');
         return;
       }
       setEditing(false);
@@ -476,7 +591,7 @@ export function NotesTab({
     try {
       const updated = await updateNoteContent(editableRecord.id, { userEditedMarkdown: null });
       if (!updated) {
-        toast.error('Could not reset this version — it may have been deleted.');
+        toast.error('Could not reset this version. It may have been deleted.');
         return;
       }
       setEditing(false);
@@ -496,7 +611,7 @@ export function NotesTab({
     try {
       const removed = await deleteNoteVersion(editableRecord.id);
       if (!removed) {
-        toast.error('Could not delete this version — it may already be gone.');
+        toast.error('Could not delete this version. It may already be gone.');
         return;
       }
       if (showingOlder) setSelectedNoteId(null);
@@ -575,7 +690,7 @@ export function NotesTab({
             await navigator.clipboard.writeText(selected);
             toast.success('Copied the selection.');
           } catch {
-            toast.error("Couldn't copy the selection — clipboard access is unavailable here.");
+            toast.error("Couldn't copy the selection. Clipboard access is unavailable here.");
           }
         })();
       },
@@ -716,6 +831,79 @@ export function NotesTab({
               </Button>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5 pb-1">
+            {personalNotesList.map((entry) => {
+              const isActive = entry.id === activePersonalId;
+              return (
+                <div
+                  key={entry.id}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] transition-colors ${
+                    isActive
+                      ? 'border-[var(--border-strong)] bg-[var(--surface-active)] font-medium text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] bg-card text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                  }`}
+                >
+                  {renamingPersonalId === entry.id ? (
+                    <input
+                      type="text"
+                      value={renameDraft}
+                      autoFocus
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onBlur={() => handleCommitRename(entry.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleCommitRename(entry.id);
+                        if (e.key === 'Escape') setRenamingPersonalId(null);
+                      }}
+                      className="w-24 bg-transparent text-[12px] text-[var(--text-primary)] outline-none"
+                      aria-label="Rename note"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPersonalNote(entry)}
+                      onDoubleClick={() => {
+                        setRenamingPersonalId(entry.id);
+                        setRenameDraft(entry.title);
+                      }}
+                      className="max-w-[120px] truncate"
+                    >
+                      {entry.title}
+                    </button>
+                  )}
+                  {isActive && renamingPersonalId !== entry.id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingPersonalId(entry.id);
+                        setRenameDraft(entry.title);
+                      }}
+                      aria-label={`Rename ${entry.title}`}
+                      className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                    >
+                      <PencilSimple size={11} />
+                    </button>
+                  ) : null}
+                  {personalNotesList.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePersonalNote(entry.id)}
+                      aria-label={`Delete ${entry.title}`}
+                      className="text-[var(--text-tertiary)] hover:text-[var(--danger)]"
+                    >
+                      <Trash size={11} />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={handleAddPersonalNote}
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-default)] px-2.5 py-1 text-[12px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <span>+ New</span>
+            </button>
+          </div>
           <Textarea
             id={`${baseId}-personal`}
             ref={textareaRef}
@@ -729,7 +917,7 @@ export function NotesTab({
           />
           {saveError ? (
             <FieldError className="text-[12px]">
-              Couldn&apos;t save — storage may be full or unavailable.
+              Couldn&apos;t save. Storage may be full or unavailable.
             </FieldError>
           ) : null}
         </Field>
@@ -765,7 +953,7 @@ export function NotesTab({
           <Select value={noteLanguage} onValueChange={setNoteLanguage}>
             <SelectTrigger
               aria-label="Note language"
-              title={`Note language: ${languageLabel(noteLanguage)} — used for regenerated notes`}
+              title={`Note language: ${languageLabel(noteLanguage)} (used for regenerated notes)`}
               className="h-8 min-w-[132px] gap-1.5 rounded-full border-[var(--border-default)] bg-[var(--surface-card)] px-3 text-[12px] font-medium text-[var(--text-primary)] shadow-none hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] focus-visible:border-[var(--border-focus)] focus-visible:ring-[3px] focus-visible:ring-[rgb(28_27_24/0.07)]"
             >
               <Translate
@@ -975,7 +1163,7 @@ export function NotesTab({
               Preview
             </AlertTitle>
             <AlertDescription className="text-[12px] leading-[1.5] text-[var(--text-primary)]">
-              Draft preview — press Regenerate to save a version you can edit.
+              Draft preview. Press Regenerate to save a version you can edit.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -1030,7 +1218,7 @@ export function NotesTab({
                   Cancel
                 </Button>
                 <span className="text-[11.5px] text-[var(--text-tertiary)]">
-                  The generated version is kept — you can reset anytime.
+                  The generated version is kept. You can reset anytime.
                 </span>
               </div>
             </CardContent>

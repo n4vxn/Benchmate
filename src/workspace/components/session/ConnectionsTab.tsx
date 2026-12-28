@@ -122,10 +122,10 @@ function cssVar(name: string, fallback: string): string {
 function readCanvasTheme(): CanvasTheme {
   return {
     surface: cssVar('--surface-card', '#ffffff'),
-    textPrimary: cssVar('--text-primary', '#1c1b18'),
-    textSecondary: cssVar('--text-secondary', '#6e6b64'),
-    accent: cssVar('--accent', '#d95f33'),
-    border: cssVar('--border-default', '#e4e0d8'),
+    textPrimary: cssVar('--text-primary', '#222522'),
+    textSecondary: cssVar('--text-secondary', '#565c56'),
+    accent: cssVar('--accent', '#3d8b63'),
+    border: cssVar('--border-default', '#d6dbd4'),
   };
 }
 

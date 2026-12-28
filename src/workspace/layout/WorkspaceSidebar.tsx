@@ -47,15 +47,14 @@ const NAV_ITEMS: readonly NavItem[] = [
   { key: 'review', label: 'Review', hash: '#/review', Icon: BookOpenText },
 ];
 
-/** Shared look for sidebar pill rows (expanded) and rounded tiles (collapsed). */
+/** Shared look for icon-only sidebar items with a clean left indicator bar. */
 const MENU_BUTTON_CLASS = cn(
-  'h-9 gap-2.5 rounded-full px-3 text-[13.5px] font-medium text-[var(--text-secondary)]',
+  'relative mx-auto flex size-10! items-center justify-center rounded-lg p-0! text-[var(--text-tertiary)] transition-colors',
   'hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
-  'data-active:bg-[var(--surface-active)] data-active:font-medium data-active:text-[var(--text-primary)]',
+  'data-active:bg-transparent data-active:text-[#222522]',
+  'data-active:before:absolute data-active:before:left-0 data-active:before:top-2 data-active:before:bottom-2 data-active:before:w-[3px] data-active:before:rounded-r-full data-active:before:bg-[#3d8b63]',
   'focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-  '[&_svg]:size-[18px] [&_svg]:shrink-0',
-  '[&>span:last-child]:truncate',
-  'group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-xl group-data-[collapsible=icon]:px-0',
+  '[&_svg]:size-[20px] [&_svg]:shrink-0',
 );
 
 /**
@@ -84,10 +83,10 @@ export function WorkspaceSidebar({
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="gap-0 px-1 pt-3">
-        <SidebarGroup className="gap-1 p-2 pb-1">
+      <SidebarContent className="gap-0 px-1 pt-3 group-data-[collapsible=icon]:px-0">
+        <SidebarGroup className="gap-1 p-2 pb-1 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:py-1">
           <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
+            <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
               {NAV_ITEMS.map(({ key, label, hash, Icon }) => {
                 const isActive = active === key;
                 return (
@@ -101,8 +100,7 @@ export function WorkspaceSidebar({
                       aria-current={isActive ? 'page' : undefined}
                       className={MENU_BUTTON_CLASS}
                     >
-                      <Icon weight="duotone" aria-hidden="true" />
-                      <span>{label}</span>
+                      <Icon weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
@@ -113,7 +111,7 @@ export function WorkspaceSidebar({
       </SidebarContent>
 
       <SidebarFooter className="gap-2 px-4 pt-2 pb-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-1">
+        <SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
           <SidebarMenuItem>
             <SidebarMenuButton
               type="button"
@@ -124,8 +122,7 @@ export function WorkspaceSidebar({
               aria-current={active === 'settings' ? 'page' : undefined}
               className={MENU_BUTTON_CLASS}
             >
-              <Gear weight="duotone" aria-hidden="true" />
-              <span>Settings</span>
+              <Gear weight={active === 'settings' ? 'fill' : 'regular'} aria-hidden="true" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

@@ -10,10 +10,18 @@ import {
   SarvamPodcastGenerator,
   SarvamTranscriber,
   SarvamTts,
+  bearerJsonHeaders,
+  resolveSarvamConfig,
   resolveSarvamRuntimeConfig,
   resolveTtsLanguageCode,
+  sarvamFetchJson,
   type PodcastTurn,
 } from '../../adapters/sarvam';
+import {
+  SARVAM_CHAT_PATH,
+  SARVAM_NOTE_MODEL,
+  extractAssistantContent,
+} from '../../adapters/sarvam/sarvam-note-synthesizer';
 import { loadSettings } from '../../shared/settings';
 
 export interface GeneratedAudioTrack {
@@ -39,6 +47,75 @@ async function getApiKey(): Promise<string> {
   } catch {
     return '';
   }
+}
+
+const AUDIOBOOK_NARRATION_PROMPT = `You write warm, natural, single-speaker audiobook narrations based strictly on the provided lecture notes.
+Rules:
+- Open with a calm, welcoming 1-sentence introduction naming the lecture topic and setting context (like a thoughtful narrator starting a chapter).
+- Write for the EAR, not the page: NEVER read Markdown headings like "Overview", "Key Takeaways", "Core Formulas", or "Summary", and NEVER read bullet points, colons, or symbols mechanically.
+- Turn every concept, formula, and example into smooth, flowing spoken prose with natural transitions between ideas.
+- Keep it concise and engaging (~180 to 260 words) so it plays cleanly in about 60 to 90 seconds.
+- Output ONLY the spoken narration script in the requested language. No headings, no markdown, no stage directions, no emojis.`;
+
+function stripMarkdownForSpeech(markdown: string): string {
+  return markdown
+    .replace(/^#{1,6}\s+.*$/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/[*_`~>]/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\n{2,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Rewrites structured lecture notes into a flowing, single-speaker audiobook
+ * narration script via Sarvam-105B. Falls back to cleaned plain text on error.
+ */
+export async function generateNarrationScript(
+  title: string,
+  noteMarkdown: string,
+  languageCode: string,
+  fallbackIntro: string,
+): Promise<string> {
+  const apiKey = await getApiKey();
+  const config = resolveSarvamConfig(resolveSarvamRuntimeConfig(apiKey));
+  const lang = resolveTtsLanguageCode(languageCode);
+
+  try {
+    const response = await sarvamFetchJson<Record<string, unknown>>(
+      config,
+      `${config.baseUrl}${SARVAM_CHAT_PATH}`,
+      {
+        method: 'POST',
+        headers: bearerJsonHeaders(config.apiKey),
+        body: JSON.stringify({
+          model: SARVAM_NOTE_MODEL,
+          reasoning_effort: 'low',
+          temperature: 0.5,
+          max_tokens: 1500,
+          messages: [
+            { role: 'system', content: AUDIOBOOK_NARRATION_PROMPT },
+            {
+              role: 'user',
+              content: `Target language code: ${lang}\nLecture title: ${title}\n\nLecture notes:\n${noteMarkdown.slice(0, 12_000)}`,
+            },
+          ],
+        }),
+      },
+      'Audio narration script',
+    );
+    const script = extractAssistantContent(response).trim();
+    if (script.length >= 40) {
+      return script;
+    }
+  } catch {
+    // Fall back to stripped plain text so audio generation never blocks on script rewrite.
+  }
+
+  const cleaned = stripMarkdownForSpeech(noteMarkdown);
+  return `${fallbackIntro} ${cleaned}`.slice(0, 3400);
 }
 
 /**

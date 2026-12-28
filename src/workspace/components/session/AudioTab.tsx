@@ -6,6 +6,7 @@ import {
   MicrophoneStage,
   Pause,
   Play,
+  Trash,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import type { PodcastTurn } from '../../../adapters/sarvam';
 import type { SessionBundle } from '../../data/types';
-import { generatePodcastRecap, generateSpeechTrack } from '../../lib/audio';
+import { generateNarrationScript, generatePodcastRecap, generateSpeechTrack } from '../../lib/audio';
 
 const VOICE_LANGUAGES = [
   { code: 'en-IN', label: 'English' },
@@ -54,6 +55,9 @@ function formatSec(value: number): string {
 }
 
 interface TrackState {
+  id: string;
+  version: number;
+  lang: string;
   url: string;
   dispose: () => void;
   title?: string;
@@ -226,25 +230,32 @@ export function AudioTab({ bundle }: AudioTabProps) {
   }, [bundle.savedNote?.language, bundle.session.noteLanguage]);
 
   const [voiceLang, setVoiceLang] = useState(defaultLang);
-  const [noteTrack, setNoteTrack] = useState<TrackState | null>(null);
-  const [podcastTrack, setPodcastTrack] = useState<TrackState | null>(null);
+  const [noteTracks, setNoteTracks] = useState<TrackState[]>([]);
+  const [podcastTracks, setPodcastTracks] = useState<TrackState[]>([]);
   const [loading, setLoading] = useState<'note' | 'podcast' | null>(null);
-  const [showScript, setShowScript] = useState(true);
+  const [showScriptId, setShowScriptId] = useState<string | null>(null);
+  const tracksRef = useRef<TrackState[]>([]);
 
   const markdown = bundle.note?.markdown ?? '';
   const hasContent = markdown.trim().length > 0;
   const title = bundle.session.title || 'Lecture';
+  const langLabel = VOICE_LANGUAGES.find((l) => l.code === voiceLang)?.label ?? 'English';
 
   useEffect(() => {
     setVoiceLang(defaultLang);
   }, [defaultLang]);
 
   useEffect(() => {
+    tracksRef.current = [...noteTracks, ...podcastTracks];
+  }, [noteTracks, podcastTracks]);
+
+  useEffect(() => {
     return () => {
-      noteTrack?.dispose();
-      podcastTrack?.dispose();
+      for (const track of tracksRef.current) {
+        track.dispose();
+      }
     };
-  }, [noteTrack, podcastTrack]);
+  }, []);
 
   const handleGenerateNoteAudio = useCallback(async () => {
     if (!hasContent || loading) return;
@@ -252,38 +263,70 @@ export function AudioTab({ bundle }: AudioTabProps) {
     try {
       const introFn = AUDIO_NOTE_INTROS[voiceLang] ?? AUDIO_NOTE_INTROS['en-IN'];
       const intro = introFn(title);
-      const speechInput = `${intro}\n\n${markdown.slice(0, 3400)}`;
+      const speechInput = await generateNarrationScript(title, markdown, voiceLang, intro);
       const next = await generateSpeechTrack(speechInput, voiceLang);
-      noteTrack?.dispose();
-      setNoteTrack({ url: next.url, dispose: next.dispose });
+      setNoteTracks((prev) => [
+        {
+          id: `note-${Date.now()}`,
+          version: prev.length + 1,
+          lang: langLabel,
+          url: next.url,
+          dispose: next.dispose,
+        },
+        ...prev,
+      ]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not generate audio note.');
+      toast.error(error instanceof Error ? error.message : 'Could not generate audiobook.');
     } finally {
       setLoading(null);
     }
-  }, [hasContent, loading, markdown, noteTrack, title, voiceLang]);
+  }, [hasContent, langLabel, loading, markdown, title, voiceLang]);
 
   const handleGeneratePodcast = useCallback(async () => {
     if (!hasContent || loading) return;
     setLoading('podcast');
     try {
       const next = await generatePodcastRecap(title, markdown, voiceLang);
-      podcastTrack?.dispose();
-      setPodcastTrack({
-        url: next.url,
-        dispose: next.dispose,
-        title: next.title,
-        script: next.script,
-      });
-      setShowScript(true);
+      const id = `podcast-${Date.now()}`;
+      setPodcastTracks((prev) => [
+        {
+          id,
+          version: prev.length + 1,
+          lang: langLabel,
+          url: next.url,
+          dispose: next.dispose,
+          title: next.title,
+          script: next.script,
+        },
+        ...prev,
+      ]);
+      setShowScriptId(id);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate podcast.');
     } finally {
       setLoading(null);
     }
-  }, [hasContent, loading, markdown, podcastTrack, title, voiceLang]);
+  }, [hasContent, langLabel, loading, markdown, title, voiceLang]);
 
-  const langLabel = VOICE_LANGUAGES.find((l) => l.code === voiceLang)?.label ?? 'English';
+  const handleDeleteNoteTrack = useCallback((id: string) => {
+    setNoteTracks((prev) => {
+      const target = prev.find((t) => t.id === id);
+      target?.dispose();
+      return prev.filter((t) => t.id !== id);
+    });
+  }, []);
+
+  const handleDeletePodcastTrack = useCallback((id: string) => {
+    setPodcastTracks((prev) => {
+      const target = prev.find((t) => t.id === id);
+      target?.dispose();
+      return prev.filter((t) => t.id !== id);
+    });
+    setShowScriptId((cur) => (cur === id ? null : cur));
+  }, []);
+
+  const hasAnyTrack = noteTracks.length > 0 || podcastTracks.length > 0;
+  const safeSlug = title.slice(0, 40).replace(/[^\w-]+/g, '-');
 
   return (
     <div className="flex flex-col gap-4 px-5 py-5">
@@ -309,124 +352,262 @@ export function AudioTab({ bundle }: AudioTabProps) {
         </Select>
       </div>
 
-      {/* Card 1: Audio Note */}
-      <Card className="gap-0 rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
-        <CardContent className="flex flex-col gap-3.5 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--text-primary)]">
-                <Headphones size={17} weight="duotone" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-[var(--text-primary)]">Audio note</div>
-                <div className="text-[12px] text-[var(--text-tertiary)]">
-                  Spoken summary in {langLabel}
-                </div>
-              </div>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={noteTrack ? 'outline' : 'default'}
-              disabled={!hasContent || loading !== null}
-              onClick={() => void handleGenerateNoteAudio()}
-              className="h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-[12px]"
-            >
+      {/* Compact generate actions: no empty waveform bars before audio exists */}
+      {!hasAnyTrack ? (
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            disabled={!hasContent || loading !== null}
+            onClick={() => void handleGenerateNoteAudio()}
+            className="flex flex-col items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-card p-4 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] disabled:opacity-50"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--text-primary)]">
               {loading === 'note' ? (
-                <>
-                  <Spinner className="size-3.5" />
-                  <span>Generating…</span>
-                </>
-              ) : noteTrack ? (
-                <>
-                  <ArrowsClockwise size={13} weight="bold" />
-                  <span>New</span>
-                </>
+                <Spinner className="size-4" />
               ) : (
-                <span>Generate</span>
+                <Headphones size={17} weight="duotone" aria-hidden="true" />
               )}
-            </Button>
-          </div>
-
-          <MiniWaveformPlayer
-            url={noteTrack?.url ?? null}
-            downloadName={`${title.slice(0, 40).replace(/[^\w-]+/g, '-')}-audio-note.wav`}
-            autoPlay
-          />
-        </CardContent>
-      </Card>
-
-      {/* Card 2: 2-Voice Podcast Recap */}
-      <Card className="gap-0 rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
-        <CardContent className="flex flex-col gap-3.5 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft,rgba(232,89,12,0.1))] text-[var(--accent)]">
-                <MicrophoneStage size={17} weight="duotone" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-                  Podcast recap
-                </div>
-                <div className="text-[12px] text-[var(--text-tertiary)]">
-                  Aditya &amp; Ritu · {langLabel}
-                </div>
+            </span>
+            <div>
+              <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                {loading === 'note' ? 'Generating…' : 'Audiobook'}
+              </div>
+              <div className="text-[12px] text-[var(--text-tertiary)]">
+                Spoken narration · {langLabel}
               </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={podcastTrack ? 'outline' : 'default'}
-              disabled={!hasContent || loading !== null}
-              onClick={() => void handleGeneratePodcast()}
-              className="h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-[12px]"
-            >
-              {loading === 'podcast' ? (
-                <>
-                  <Spinner className="size-3.5" />
-                  <span>Creating…</span>
-                </>
-              ) : podcastTrack ? (
-                <>
-                  <ArrowsClockwise size={13} weight="bold" />
-                  <span>New</span>
-                </>
-              ) : (
-                <span>Generate</span>
-              )}
-            </Button>
-          </div>
+          </button>
 
-          <MiniWaveformPlayer
-            url={podcastTrack?.url ?? null}
-            downloadName={`${title.slice(0, 40).replace(/[^\w-]+/g, '-')}-podcast.wav`}
-            autoPlay
-          />
-          {podcastTrack?.script && podcastTrack.script.length > 0 ? (
-                <div className="border-t border-[var(--border-subtle)] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowScript((v) => !v)}
-                    className="mb-2 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    {showScript ? 'Hide script' : 'Show script'}
-                  </button>
-                  {showScript ? (
-                    <div className="flex max-h-56 flex-col gap-2.5 overflow-y-auto pr-1 text-[12.5px] leading-relaxed">
-                      {podcastTrack.script.map((turn, idx) => (
-                        <div key={idx} className="flex gap-2">
-                          <span className="w-12 shrink-0 font-semibold text-[var(--text-primary)]">
-                            {turn.speaker}
-                          </span>
-                          <span className="text-[var(--text-secondary)]">{turn.text}</span>
+          <button
+            type="button"
+            disabled={!hasContent || loading !== null}
+            onClick={() => void handleGeneratePodcast()}
+            className="flex flex-col items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-card p-4 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] disabled:opacity-50"
+          >
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+              {loading === 'podcast' ? (
+                <Spinner className="size-4" />
+              ) : (
+                <MicrophoneStage size={17} weight="duotone" aria-hidden="true" />
+              )}
+            </span>
+            <div>
+              <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                {loading === 'podcast' ? 'Creating…' : 'Podcast'}
+              </div>
+              <div className="text-[12px] text-[var(--text-tertiary)]">
+                2-voice recap · {langLabel}
+              </div>
+            </div>
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!hasContent || loading !== null}
+            onClick={() => void handleGenerateNoteAudio()}
+            className="h-8 gap-1.5 rounded-full px-3.5 text-[12px]"
+          >
+            {loading === 'note' ? (
+              <>
+                <Spinner className="size-3.5" />
+                <span>Generating…</span>
+              </>
+            ) : (
+              <>
+                <Headphones size={14} weight="duotone" />
+                <span>{noteTracks.length > 0 ? 'New audiobook' : 'Generate audiobook'}</span>
+              </>
+            )}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!hasContent || loading !== null}
+            onClick={() => void handleGeneratePodcast()}
+            className="h-8 gap-1.5 rounded-full px-3.5 text-[12px]"
+          >
+            {loading === 'podcast' ? (
+              <>
+                <Spinner className="size-3.5" />
+                <span>Creating…</span>
+              </>
+            ) : (
+              <>
+                <MicrophoneStage size={14} weight="duotone" />
+                <span>{podcastTracks.length > 0 ? 'New podcast' : 'Generate podcast'}</span>
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+
+      {/* Audiobook versions (only shown after at least one is generated) */}
+      {noteTracks.length > 0 ? (
+        <Card className="gap-0 rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
+          <CardContent className="flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-subtle)] text-[var(--text-primary)]">
+                  <Headphones size={16} weight="duotone" aria-hidden="true" />
+                </span>
+                <div>
+                  <div className="text-[14px] font-semibold text-[var(--text-primary)]">Audiobook</div>
+                  <div className="text-[11.5px] text-[var(--text-tertiary)]">
+                    {noteTracks.length} {noteTracks.length === 1 ? 'version' : 'versions'}
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!hasContent || loading !== null}
+                onClick={() => void handleGenerateNoteAudio()}
+                className="h-7 shrink-0 gap-1 rounded-full px-3 text-[11.5px]"
+              >
+                {loading === 'note' ? <Spinner className="size-3" /> : <ArrowsClockwise size={12} weight="bold" />}
+                <span>v{noteTracks.length + 1}</span>
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {noteTracks.map((track, idx) => (
+                <div
+                  key={track.id}
+                  className={
+                    noteTracks.length > 1
+                      ? 'relative border-l border-[var(--border-default)] pl-3.5'
+                      : ''
+                  }
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] text-[var(--text-tertiary)]">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 font-mono font-medium text-[var(--text-primary)]">
+                        v{track.version}
+                      </span>
+                      <span>{track.lang}</span>
+                      {idx === 0 ? (
+                        <span className="text-[var(--accent-ink)]">Latest</span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNoteTrack(track.id)}
+                      aria-label={`Delete audiobook v${track.version}`}
+                      className="inline-flex size-6 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--danger)]"
+                    >
+                      <Trash size={13} />
+                    </button>
+                  </div>
+                  <MiniWaveformPlayer
+                    url={track.url}
+                    downloadName={`${safeSlug}-audiobook-v${track.version}.wav`}
+                    autoPlay={idx === 0}
+                  />
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Podcast versions (only shown after at least one is generated) */}
+      {podcastTracks.length > 0 ? (
+        <Card className="gap-0 rounded-2xl border border-[var(--border-subtle)] bg-card py-0 shadow-none">
+          <CardContent className="flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                  <MicrophoneStage size={16} weight="duotone" aria-hidden="true" />
+                </span>
+                <div>
+                  <div className="text-[14px] font-semibold text-[var(--text-primary)]">Podcast</div>
+                  <div className="text-[11.5px] text-[var(--text-tertiary)]">
+                    {podcastTracks.length} {podcastTracks.length === 1 ? 'version' : 'versions'}
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!hasContent || loading !== null}
+                onClick={() => void handleGeneratePodcast()}
+                className="h-7 shrink-0 gap-1 rounded-full px-3 text-[11.5px]"
+              >
+                {loading === 'podcast' ? <Spinner className="size-3" /> : <ArrowsClockwise size={12} weight="bold" />}
+                <span>v{podcastTracks.length + 1}</span>
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {podcastTracks.map((track, idx) => (
+                <div
+                  key={track.id}
+                  className={
+                    podcastTracks.length > 1
+                      ? 'relative border-l border-[var(--border-default)] pl-3.5'
+                      : ''
+                  }
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] text-[var(--text-tertiary)]">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 font-mono font-medium text-[var(--text-primary)]">
+                        v{track.version}
+                      </span>
+                      <span>{track.lang}</span>
+                      {idx === 0 ? (
+                        <span className="text-[var(--accent-ink)]">Latest</span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePodcastTrack(track.id)}
+                      aria-label={`Delete podcast v${track.version}`}
+                      className="inline-flex size-6 items-center justify-center rounded-full text-[var(--text-tertiary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--danger)]"
+                    >
+                      <Trash size={13} />
+                    </button>
+                  </div>
+                  <MiniWaveformPlayer
+                    url={track.url}
+                    downloadName={`${safeSlug}-podcast-v${track.version}.wav`}
+                    autoPlay={idx === 0}
+                  />
+                  {track.script && track.script.length > 0 ? (
+                    <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowScriptId((cur) => (cur === track.id ? null : track.id))}
+                        className="mb-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        {showScriptId === track.id ? 'Hide script' : 'Show script'}
+                      </button>
+                      {showScriptId === track.id ? (
+                        <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1 text-[12.5px] leading-relaxed">
+                          {track.script.map((turn, turnIdx) => (
+                            <div key={turnIdx} className="flex gap-2">
+                              <span className="w-12 shrink-0 font-semibold text-[var(--text-primary)]">
+                                {turn.speaker}
+                              </span>
+                              <span className="text-[var(--text-secondary)]">{turn.text}</span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
-              ) : null}
-        </CardContent>
-      </Card>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }
