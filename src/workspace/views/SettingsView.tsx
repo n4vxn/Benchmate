@@ -212,9 +212,8 @@ export function SettingsView({
           <DialogTitle className="font-serif text-[28px] leading-none font-medium tracking-[-0.01em] text-[var(--text-primary)]">
             Settings
           </DialogTitle>
-          <DialogDescription className="max-w-[58ch] text-[13px] leading-relaxed text-[var(--text-secondary)]">
-            Local-first defaults for transcription, notes and the Sarvam API key. Stored in this
-            browser only.
+          <DialogDescription className="sr-only">
+            Workspace settings
           </DialogDescription>
         </div>
       </DialogHeader>
