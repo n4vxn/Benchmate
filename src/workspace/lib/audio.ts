@@ -49,13 +49,17 @@ async function getApiKey(): Promise<string> {
   }
 }
 
-const AUDIOBOOK_NARRATION_PROMPT = `You write warm, natural, single-speaker audiobook narrations based strictly on the provided lecture notes.
+const AUDIOBOOK_NARRATION_PROMPT = `You are a friendly human narrator recording a casual, engaging spoken audiobook chapter based strictly on the provided lecture notes.
 Rules:
-- Open with a calm, welcoming 1-sentence introduction naming the lecture topic and setting context (like a thoughtful narrator starting a chapter).
-- Write for the EAR, not the page: NEVER read Markdown headings like "Overview", "Key Takeaways", "Core Formulas", or "Summary", and NEVER read bullet points, colons, or symbols mechanically.
-- Turn every concept, formula, and example into smooth, flowing spoken prose with natural transitions between ideas.
-- Keep it concise and engaging (~180 to 260 words) so it plays cleanly in about 60 to 90 seconds.
-- Output ONLY the spoken narration script in the requested language. No headings, no markdown, no stage directions, no emojis.`;
+- NEVER read the raw video title (video titles often contain pipes, hashtags, channel names, or clickbait). Instead, distill it into a short, natural 2 to 5 word topic name when opening.
+- Start with a warm, conversational 1-sentence intro (like a real person settling in to explain a topic to a friend).
+- Talk like a HUMAN, NOT a textbook or summary reader:
+  - Use natural spoken connectors and light fillers ("So first up,", "Now here's the key idea,", "Basically,", "In plain terms,", "And that brings us to,").
+  - NEVER say a term followed by a rigid definition like "Kinetic energy: the energy of...". Instead say "The first thing to know is kinetic energy. Simply put, it's...".
+  - NEVER read Markdown headings, bullet points, pipes, emojis, or stage directions.
+- Vary sentence length so it breathes naturally when read aloud.
+- Keep it concise (~180 to 250 words, about 60 to 90 seconds).
+- Output ONLY the spoken script in the requested language.`;
 
 function stripMarkdownForSpeech(markdown: string): string {
   return markdown

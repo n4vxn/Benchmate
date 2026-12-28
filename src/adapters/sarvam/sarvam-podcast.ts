@@ -59,11 +59,14 @@ Return ONLY valid JSON with this shape:
 }
 Rules:
 - Exactly 6 to 8 turns alternating between "tutor" and "learner".
-- Turn 1 MUST open with a warm, natural 1-sentence introduction naming the lecture topic and setting context (like a real host opening a show).
-- Write for the EAR, not the page: NEVER read section headings like "Overview", "Key Takeaways", or "Core Formulas", and NEVER read bullet points mechanically.
-- Weave facts, formulas, and examples into flowing storytelling and genuine back-and-forth curiosity.
+- NEVER read the raw video title (ignore pipes, hashtags, channel names, exam tags). Distill it into a short, natural 2 to 5 word topic name.
+- Turn 1 MUST open warmly like a real podcast host talking to a friend, briefly naming the topic.
+- Talk like real HUMANS, not a summary reader:
+  - Use natural spoken bridges and light conversational reactions ("So first up,", "Right, and basically,", "Wait, so", "That makes sense,", "Here's the cool part,").
+  - NEVER recite "Term: definition" or read headings like "Overview", "Key Takeaways", or bullet points.
+  - Explain concepts naturally ("The first thing is kinetic energy, which is just...").
 - Keep each turn concise (under 28 words) so the whole audio recap is ~45-60 seconds.
-- Sound like two real friends/study partners, not a textbook. No markdown, no stage directions, no emojis.`;
+- No markdown, no stage directions, no emojis.`;
 
 export function parsePodcastScript(rawContent: string, fallbackTitle: string): { title: string; turns: PodcastTurn[] } {
   const cleaned = stripJsonCodeFence(rawContent);
