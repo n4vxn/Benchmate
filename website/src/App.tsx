@@ -135,6 +135,62 @@ const FAQ_ITEMS = [
   },
 ];
 
+const MOCK_TRANSLATED_NOTES: Record<
+  string,
+  { heading: string; intro: string; bullets: Array<[string, string]> }
+> = {
+  English: {
+    heading: 'Virtual Memory & Paging',
+    intro:
+      'Operating systems split process memory into fixed-size pages so programs can run larger than physical RAM without stepping on each other.',
+    bullets: [
+      ['Page table', 'Maps every virtual address to its physical frame in RAM [04:59].'],
+      ['Page fault', 'Triggered when a required page is still on disk instead of RAM [05:04].'],
+      ['Working set', 'Keeping active pages inside RAM avoids constant swapping and thrashing [05:09].'],
+    ],
+  },
+  Hindi: {
+    heading: 'वर्चुअल मेमोरी और पेजिंग',
+    intro:
+      'ऑपरेटिंग सिस्टम प्रोसेस मेमोरी को फिक्स्ड-साइज पेजों में बांटता है ताकि प्रोग्राम भौतिक RAM से बड़े होने पर भी आसानी से चल सकें।',
+    bullets: [
+      ['पेज टेबल', 'हर वर्चुअल एड्रेस को RAM में उसके भौतिक फ्रेम से मैप करती है [04:59]।'],
+      ['पेज फॉल्ट', 'जब ज़रूरी पेज RAM की बजाय डिस्क पर होता है, तब पेज फॉल्ट ट्रिगर होता है [05:04]।'],
+      ['वर्किंग सेट', 'सक्रिय पेजों को RAM में रखने से बार-बार स्वैपिंग और थ्रैशिंग नहीं होती [05:09]।'],
+    ],
+  },
+  Malayalam: {
+    heading: 'വെർച്വൽ മെമ്മറിയും പേജിംഗും',
+    intro:
+      'പ്രോഗ്രാമുകൾക്ക് RAM-നേക്കാൾ വലിയ മെമ്മറി ഉപയോഗിക്കാൻ കഴിയുന്ന വിധത്തിൽ ഓപ്പറേറ്റിംഗ് സിസ്റ്റം മെമ്മറിയെ നിശ്ചിത വലുപ്പമുള്ള പേജുകളായി വിഭജിക്കുന്നു.',
+    bullets: [
+      ['പേജ് ടേബിൾ', 'ഓരോ വെർച്വൽ വിലാസത്തെയും RAM-ലെ ഫിസിക്കൽ ഫ്രെയിമിലേക്ക് മാപ്പ് ചെയ്യുന്നു [04:59].'],
+      ['പേജ് ഫോൾട്ട്', 'ആവശ്യമായ പേജ് RAM-ന് പകരം ഡിസ്കിൽ ആകുമ്പോൾ പേജ് ഫോൾട്ട് ഉണ്ടാകുന്നു [05:04].'],
+      ['വർക്കിംഗ് സെറ്റ്', 'സജീവ പേജുകൾ RAM-ൽ സൂക്ഷിക്കുന്നത് ത്രാഷിംഗ് ഒഴിവാക്കാൻ സഹായിക്കുന്നു [05:09].'],
+    ],
+  },
+  Tamil: {
+    heading: 'மெய்நிகர் நினைவகம் & பேஜிங்',
+    intro:
+      'RAM அளவை விட பெரிய நிரல்களும் இயங்க, இயங்குதளம் நினைவகத்தை நிலையான அளவிலான பக்கங்களாகப் பிரிக்கிறது.',
+    bullets: [
+      ['பக்க அட்டவணை', 'ஒவ்வொரு மெய்நிகர் முகவரியையும் RAM-ல் உள்ள ஃபிரேமுடன் இணைக்கிறது [04:59].'],
+      ['பக்கப் பிழை', 'தேவையான பக்கம் RAM-ல் இல்லாமல் வட்டில் இருந்தால் பக்கப் பிழை ஏற்படும் [05:04].'],
+      ['செயல்பாட்டு தொகுப்பு', 'செயலில் உள்ள பக்கங்களை RAM-ல் வைத்திருந்தால் த்ராஷிங் தவிர்க்கப்படும் [05:09].'],
+    ],
+  },
+  Bengali: {
+    heading: 'ভার্চুয়াল মেমরি ও পেজিং',
+    intro:
+      'RAM-এর চেয়ে বড় প্রোগ্রাম চালানোর জন্য অপারেটিং সিস্টেম প্রসেস মেমরিকে নির্দিষ্ট আকারের পেজে ভাগ করে।',
+    bullets: [
+      ['পেজ টেবিল', 'প্রতিটি ভার্চুয়াল অ্যাড্রেসকে RAM-এর ফিজিক্যাল ফ্রেমে ম্যাপ করে [04:59]।'],
+      ['পেজ ফল্ট', 'প্রয়োজনীয় পেজ RAM-এ না থেকে ডিস্কে থাকলে পেজ ফল্ট হয় [05:04]।'],
+      ['ওয়ার্কিং সেট', 'সক্রিয় পেজগুলো RAM-এ রাখলে থ্র্যাশিং এড়ানো যায় [05:09]।'],
+    ],
+  },
+};
+
 type SurfaceId = 'workspace' | 'sidepanel';
 
 export function App() {
@@ -150,12 +206,53 @@ export function App() {
   const [spNoteLang, setSpNoteLang] = useState('English');
   const [codeMixMode, setCodeMixMode] = useState<'auto' | 'codemix' | 'roman'>('codemix');
   const [drillRevealed, setDrillRevealed] = useState(false);
+  const [notesView, setNotesView] = useState<'generated' | 'personal'>('generated');
   const [noteLang, setNoteLang] = useState('English');
+  const [noteVersion, setNoteVersion] = useState('v2');
+  const [audioLang, setAudioLang] = useState('English');
+  const [audioNotes, setAudioNotes] = useState<Array<{ id: string; version: number; lang: string }>>([]);
+  const [podcasts, setPodcasts] = useState<Array<{ id: string; version: number; lang: string; showScript: boolean }>>([]);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [personalNotesList, setPersonalNotesList] = useState<Array<{ id: string; title: string; body: string }>>([
+    {
+      id: 'n1',
+      title: 'Note 1',
+      body: 'Revise TLB miss cost vs page fault latency before Sunday GATE mock.',
+    },
+  ]);
+  const [activePersonalId, setActivePersonalId] = useState('n1');
+  const [chatInput, setChatInput] = useState('');
+  const [chatThinking, setChatThinking] = useState(false);
+  const [chatMessages, setChatMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([
+    { role: 'user', text: 'Why does thrashing happen?' },
+    {
+      role: 'assistant',
+      text: 'When active pages exceed physical RAM, the OS swaps constantly to disk instead of running instructions [05:09].',
+    },
+  ]);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [personalNote, setPersonalNote] = useState(
-    'Revise TLB miss cost vs page fault latency before Sunday GATE mock.',
-  );
+  const activeNote = MOCK_TRANSLATED_NOTES[noteLang] ?? MOCK_TRANSLATED_NOTES.English;
+  const activePersonalNote =
+    personalNotesList.find((n) => n.id === activePersonalId) ?? personalNotesList[0];
+
+  const handleSendChat = () => {
+    const q = chatInput.trim();
+    if (!q || chatThinking) return;
+    setChatMessages((prev) => [...prev, { role: 'user', text: q }]);
+    setChatInput('');
+    setChatThinking(true);
+    window.setTimeout(() => {
+      const lower = q.toLowerCase();
+      const reply = lower.includes('fault')
+        ? 'A page fault fires when a process accesses a virtual page not mapped in RAM, so the OS fetches it from disk and updates the page table [05:04].'
+        : lower.includes('table')
+          ? 'The page table translates every virtual address into its corresponding physical frame in RAM [04:59].'
+          : 'Based on this lecture, keeping the active working set inside RAM avoids excessive disk swapping and keeps execution fast [05:09].';
+      setChatMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
+      setChatThinking(false);
+    }, 650);
+  };
 
   // Measure transitions.dev .t-tabs sliding pill position
   const heroVideoRef = useRef<HTMLVideoElement>(null);
@@ -552,154 +649,341 @@ export function App() {
                           </div>
                         </div>
 
-                        {/* Right Study Pane (All 5 real tabs: Notes | Slides | Connections | Quiz | Chat) */}
+                        {/* Right Study Pane (All 6 real tabs: Notes | Slides | Connections | Quiz | Audio | Chat) */}
                         <div className="min-w-0 bg-white p-3.5 sm:p-5">
                           <Tabs value={studyTab} onValueChange={setStudyTab} className="w-full">
-                            <TabsList className="mb-4 grid w-full grid-cols-5 rounded-full bg-[#f3f1eb] p-1">
-                              <TabsTrigger value="notes" className="min-w-0 rounded-full px-1 text-[11px] whitespace-nowrap">Notes</TabsTrigger>
-                              <TabsTrigger value="slides" className="min-w-0 rounded-full px-1 text-[11px] whitespace-nowrap">Slides</TabsTrigger>
-                              <TabsTrigger value="graph" className="min-w-0 rounded-full px-1 text-[11px] whitespace-nowrap">
+                            <TabsList className="mb-4 grid w-full grid-cols-6 rounded-full bg-[#f5f6f2] p-1">
+                              <TabsTrigger value="notes" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">Notes</TabsTrigger>
+                              <TabsTrigger value="slides" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">Slides</TabsTrigger>
+                              <TabsTrigger value="graph" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">
                                 <span className="sm:hidden">Links</span>
-                                <span className="hidden sm:inline">Connections</span>
+                                <span className="hidden sm:inline">Links</span>
                               </TabsTrigger>
-                              <TabsTrigger value="quiz" className="min-w-0 rounded-full px-1 text-[11px] whitespace-nowrap">Quiz</TabsTrigger>
-                              <TabsTrigger value="chat" className="min-w-0 rounded-full px-1 text-[11px] whitespace-nowrap">Chat</TabsTrigger>
+                              <TabsTrigger value="quiz" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">Quiz</TabsTrigger>
+                              <TabsTrigger value="audio" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">Audio</TabsTrigger>
+                              <TabsTrigger value="chat" className="min-w-0 rounded-full px-1 text-[10.5px] whitespace-nowrap sm:text-[11px]">Chat</TabsTrigger>
                             </TabsList>
 
-                            {/* Notes + 2-Voice Podcast */}
-                            <TabsContent value="notes" className="m-0 space-y-4">
-                              <div>
-                                <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px]">
-                                  <span className="font-semibold tracking-[0.06em] text-[#78716c] uppercase">Your notes</span>
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="text-[#366844]">&#10003; Saved</span>
-                                    <button
-                                      type="button"
-                                      onClick={handleCopy}
-                                      className="inline-flex cursor-pointer items-center gap-1 text-[#57534e] hover:text-[#1c1b18]"
-                                    >
-                                      <Copy className="size-3" />
-                                      <span>{copied ? 'Copied' : 'Copy'}</span>
-                                    </button>
-                                  </div>
-                                </div>
-                                <textarea
-                                  value={personalNote}
-                                  onChange={(e) => setPersonalNote(e.target.value)}
-                                  rows={2}
-                                  className="w-full resize-none rounded-xl border border-[#e6e3dc] bg-[#faf9f6] px-3 py-2 text-[12px] text-[#1c1b18] outline-none focus:border-[#3d8b63]"
-                                />
+                            {/* Notes: Generated notes | Your notes switcher (matches real NotesTab) */}
+                            <TabsContent value="notes" className="m-0 space-y-3.5">
+                              <div className="inline-flex rounded-full bg-[#f5f6f2] p-0.5 text-[11.5px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setNotesView('generated')}
+                                  className={`cursor-pointer rounded-full px-3 py-1 font-medium transition-colors ${
+                                    notesView === 'generated' ? 'bg-white text-[#222522] shadow-xs' : 'text-[#6c756d]'
+                                  }`}
+                                >
+                                  Generated notes
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setNotesView('personal')}
+                                  className={`cursor-pointer rounded-full px-3 py-1 font-medium transition-colors ${
+                                    notesView === 'personal' ? 'bg-white text-[#222522] shadow-xs' : 'text-[#6c756d]'
+                                  }`}
+                                >
+                                  Your notes ({personalNotesList.length})
+                                </button>
                               </div>
 
-                              <Separator className="bg-[#eeece6]" />
-
-                              <div className="space-y-3">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-[13.5px] font-semibold text-[#1c1b18]">Generated note</span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setListenActive((v) => !v)}
-                                    className="h-8 gap-1.5 rounded-full border-[#e6e3dc] px-3 text-[11.5px]"
-                                  >
-                                    <ActionSwapBlurIcon value={listenActive ? 'stop' : 'play'} className="size-3.5">
-                                      {listenActive ? <Pause className="size-3.5" /> : <Headphones className="size-3.5" />}
-                                    </ActionSwapBlurIcon>
-                                    <ActionSwapBlurText value={listenActive ? 'stop' : 'play'}>
-                                      {listenActive ? 'Pause' : 'Listen'}
-                                    </ActionSwapBlurText>
-                                  </Button>
-
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => setPodcastPlaying((p) => !p)}
-                                    className="h-8 gap-1.5 rounded-full bg-[#1c1b18] px-3 text-[11.5px] text-[#faf9f6] hover:bg-[#33312b]"
-                                  >
-                                    <MicVocal className="size-3.5" />
-                                    <span>Podcast</span>
-                                  </Button>
-                                </div>
-
-                                {/* Real 2-Voice Recap Player Card */}
-                                <div className="space-y-2.5 rounded-xl border border-[#e6e3dc] bg-[#faf9f6] p-3">
-                                  <div className="flex min-w-0 items-center justify-between gap-2">
-                                    <span className="shrink-0 rounded-full bg-[#eeece6] px-2 py-0.5 text-[10px] font-semibold text-[#57534e]">
-                                      2-Voice Recap
-                                    </span>
-                                    <span className="min-w-0 truncate text-[10.5px] text-[#858077]">Virtual Memory &middot; Bulbul v3</span>
+                              {notesView === 'generated' ? (
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <select
+                                      value={noteLang}
+                                      onChange={(e) => setNoteLang(e.target.value)}
+                                      aria-label="Translate note language"
+                                      className="h-7 cursor-pointer rounded-full border border-[#d6dbd4] bg-white px-2.5 text-[11.5px] text-[#222522] outline-none"
+                                    >
+                                      {Object.keys(MOCK_TRANSLATED_NOTES).map((lang) => (
+                                        <option key={lang} value={lang}>
+                                          {lang}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <select
+                                      value={noteVersion}
+                                      onChange={(e) => setNoteVersion(e.target.value)}
+                                      aria-label="Note version"
+                                      className="h-7 cursor-pointer rounded-full border border-[#d6dbd4] bg-white px-2.5 text-[11.5px] text-[#222522] outline-none"
+                                    >
+                                      <option value="v2">v2 · Latest</option>
+                                      <option value="v1">v1 · Draft</option>
+                                    </select>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={handleCopy}
+                                      className="ml-auto h-7 gap-1 rounded-full border-[#d6dbd4] px-2.5 text-[11px]"
+                                    >
+                                      <Copy className="size-3" /> {copied ? 'Copied' : 'Copy'}
+                                    </Button>
                                   </div>
 
-                                  {/* Player bar using transitions.dev .t-icon-swap */}
-                                  <div className="flex min-w-0 items-center gap-2 rounded-full border border-[#e6e3dc] bg-white px-2 py-1.5 sm:gap-2.5">
+                                  <div className="space-y-2.5 rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3.5 text-[12px] leading-[1.6] text-[#222522]">
+                                    <h4 className="font-serif text-[16px] font-medium text-[#222522]">
+                                      {activeNote.heading}
+                                    </h4>
+                                    <p className="text-[#4a524b]">{activeNote.intro}</p>
+                                    <ul className="space-y-1.5 pl-4 text-[#4a524b] list-disc">
+                                      {activeNote.bullets.map(([term, desc]) => (
+                                        <li key={term}>
+                                          <strong className="font-semibold text-[#222522]">{term}:</strong> {desc}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-2.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {personalNotesList.map((entry) => (
+                                      <div
+                                        key={entry.id}
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] ${
+                                          entry.id === activePersonalId
+                                            ? 'border-[#3d8b63] bg-[#e6f2ea] font-medium text-[#222522]'
+                                            : 'border-[#d6dbd4] bg-white text-[#565c56]'
+                                        }`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => setActivePersonalId(entry.id)}
+                                          className="cursor-pointer"
+                                        >
+                                          {entry.title}
+                                        </button>
+                                        {personalNotesList.length > 1 ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const rem = personalNotesList.filter((n) => n.id !== entry.id);
+                                              setPersonalNotesList(rem);
+                                              if (activePersonalId === entry.id && rem[0]) {
+                                                setActivePersonalId(rem[0].id);
+                                              }
+                                            }}
+                                            aria-label={`Delete ${entry.title}`}
+                                            className="cursor-pointer text-[#7a827b] hover:text-red-600"
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </button>
+                                        ) : null}
+                                      </div>
+                                    ))}
                                     <button
                                       type="button"
-                                      onClick={() => setPodcastPlaying((p) => !p)}
-                                      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1c1b18] text-[#faf9f6]"
-                                      aria-label={podcastPlaying ? 'Pause recap' : 'Play recap'}
+                                      onClick={() => {
+                                        const id = `n-${Date.now()}`;
+                                        setPersonalNotesList((prev) => [
+                                          ...prev,
+                                          { id, title: `Note ${prev.length + 1}`, body: '' },
+                                        ]);
+                                        setActivePersonalId(id);
+                                      }}
+                                      className="cursor-pointer rounded-full border border-dashed border-[#c2c9c0] px-2.5 py-0.5 text-[11.5px] text-[#565c56] hover:bg-[#f5f6f2]"
                                     >
-                                      <span className="t-icon-swap" data-state={podcastPlaying ? 'b' : 'a'}>
-                                        <Play className="t-icon size-3 fill-current" data-icon="a" />
-                                        <Pause className="t-icon size-3 fill-current" data-icon="b" />
-                                      </span>
+                                      + New
                                     </button>
-                                    <span className="shrink-0 text-[10.5px] font-medium text-[#57534e] tabular-nums">
-                                      {podcastPlaying ? '0:19' : '0:16'} / 0:34
-                                    </span>
-                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eeece6]">
-                                      <div
-                                        className={`h-full rounded-full bg-[#3d8b63] transition-all duration-300 ${
-                                          podcastPlaying ? 'w-[58%]' : 'w-[46%]'
-                                        }`}
-                                      />
-                                    </div>
                                   </div>
-
-                                  <div className="space-y-1 text-[11.5px] leading-[1.45] text-[#44403c]">
-                                    <p><strong className="text-[#3d8b63]">Ritu:</strong> So paging lets a program use more memory than RAM?</p>
-                                    <p><strong className="text-[#3d8b63]">Aditya:</strong> Bilkul. Active pages stay in RAM, and the page table handles the mapping.</p>
-                                  </div>
+                                  <textarea
+                                    value={activePersonalNote?.body ?? ''}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setPersonalNotesList((prev) =>
+                                        prev.map((n) => (n.id === activePersonalId ? { ...n, body: val } : n)),
+                                      );
+                                    }}
+                                    rows={4}
+                                    placeholder="Write your own notes here..."
+                                    className="w-full resize-none rounded-xl border border-[#d6dbd4] bg-[#fafbf9] px-3 py-2 text-[12px] text-[#222522] outline-none focus:border-[#3d8b63]"
+                                  />
                                 </div>
+                              )}
+                            </TabsContent>
 
-                                {/* Language & version row (matches real screenshot) */}
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <select
-                                    value={noteLang}
-                                    onChange={(e) => setNoteLang(e.target.value)}
-                                    aria-label="Note language"
-                                    className="h-7 cursor-pointer rounded-full border border-[#e6e3dc] bg-white px-2.5 text-[11.5px] text-[#1c1b18] outline-none"
-                                  >
-                                    <option value="English">English</option>
-                                    <option value="Hindi">Hindi</option>
-                                    <option value="Malayalam">Malayalam</option>
-                                    <option value="Tamil">Tamil</option>
-                                    <option value="Bengali">Bengali</option>
-                                  </select>
-                                  <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-2.5 text-[11px]">
-                                    <RefreshCw className="size-3" /> Regenerate
-                                  </Button>
-                                  <Button type="button" size="sm" variant="outline" className="h-7 gap-1 rounded-full border-[#e6e3dc] px-2.5 text-[11px]">
-                                    <Pencil className="size-3" /> Edit
-                                  </Button>
+                            {/* Audio: Dedicated tab matching real AudioTab (no empty bars, version tree, CRUD) */}
+                            <TabsContent value="audio" className="m-0 space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-serif text-[17px] font-medium text-[#222522]">Audio</span>
+                                <select
+                                  value={audioLang}
+                                  onChange={(e) => setAudioLang(e.target.value)}
+                                  aria-label="Audio voice language"
+                                  className="h-7 cursor-pointer rounded-full border border-[#d6dbd4] bg-white px-2.5 text-[11.5px] text-[#222522] outline-none"
+                                >
+                                  {Object.keys(MOCK_TRANSLATED_NOTES).map((lang) => (
+                                    <option key={lang} value={lang}>
+                                      {lang}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              {audioNotes.length === 0 && podcasts.length === 0 ? (
+                                <div className="grid grid-cols-2 gap-2.5">
                                   <button
                                     type="button"
-                                    className="ml-auto inline-flex size-7 items-center justify-center rounded-full text-[#a8a29e] hover:bg-[#f5f4ef] hover:text-[#57534e]"
-                                    aria-label="Delete note"
+                                    onClick={() => {
+                                      const id = `an-${Date.now()}`;
+                                      setAudioNotes([{ id, version: 1, lang: audioLang }]);
+                                      setPlayingAudioId(id);
+                                    }}
+                                    className="flex cursor-pointer flex-col items-start gap-2 rounded-2xl border border-[#e5e8e3] bg-[#fafbf9] p-3.5 text-left hover:border-[#c2c9c0]"
                                   >
-                                    <Trash2 className="size-3.5" />
+                                    <span className="flex size-8 items-center justify-center rounded-xl bg-[#e6f2ea] text-[#222522]">
+                                      <Headphones className="size-4" />
+                                    </span>
+                                    <div>
+                                      <div className="text-[12.5px] font-semibold text-[#222522]">Audiobook</div>
+                                      <div className="text-[11px] text-[#6c756d]">Spoken narration · {audioLang}</div>
+                                    </div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const id = `pc-${Date.now()}`;
+                                      setPodcasts([{ id, version: 1, lang: audioLang, showScript: true }]);
+                                      setPlayingAudioId(id);
+                                    }}
+                                    className="flex cursor-pointer flex-col items-start gap-2 rounded-2xl border border-[#e5e8e3] bg-[#fafbf9] p-3.5 text-left hover:border-[#c2c9c0]"
+                                  >
+                                    <span className="flex size-8 items-center justify-center rounded-xl bg-[#e6f2ea] text-[#3d8b63]">
+                                      <MicVocal className="size-4" />
+                                    </span>
+                                    <div>
+                                      <div className="text-[12.5px] font-semibold text-[#222522]">Podcast</div>
+                                      <div className="text-[11px] text-[#6c756d]">2-voice recap · {audioLang}</div>
+                                    </div>
                                   </button>
                                 </div>
+                              ) : (
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        const id = `an-${Date.now()}`;
+                                        setAudioNotes((prev) => [{ id, version: prev.length + 1, lang: audioLang }, ...prev]);
+                                        setPlayingAudioId(id);
+                                      }}
+                                      className="h-7 gap-1 rounded-full border-[#d6dbd4] px-3 text-[11px]"
+                                    >
+                                      <Headphones className="size-3" /> {audioNotes.length ? 'New audiobook' : 'Generate audiobook'}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        const id = `pc-${Date.now()}`;
+                                        setPodcasts((prev) => [
+                                          { id, version: prev.length + 1, lang: audioLang, showScript: true },
+                                          ...prev,
+                                        ]);
+                                        setPlayingAudioId(id);
+                                      }}
+                                      className="h-7 gap-1 rounded-full border-[#d6dbd4] px-3 text-[11px]"
+                                    >
+                                      <MicVocal className="size-3" /> {podcasts.length ? 'New podcast' : 'Generate podcast'}
+                                    </Button>
+                                  </div>
 
-                                <StreamingText
-                                  active={false}
-                                  text="Key takeaway: Page faults require disk I/O, so keeping the working set inside RAM avoids thrashing."
-                                  className="text-[11.5px] leading-[1.55] text-[#57534e]"
-                                />
-                              </div>
+                                  {audioNotes.map((track) => (
+                                    <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
+                                      <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
+                                            v{track.version}
+                                          </span>
+                                          Audiobook · {track.lang}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => setAudioNotes((prev) => prev.filter((t) => t.id !== track.id))}
+                                          aria-label="Delete audiobook"
+                                          className="cursor-pointer text-[#7a827b] hover:text-red-600"
+                                        >
+                                          <Trash2 className="size-3.5" />
+                                        </button>
+                                      </div>
+                                      <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setPlayingAudioId((cur) => (cur === track.id ? null : track.id))}
+                                          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
+                                          aria-label="Play audiobook"
+                                        >
+                                          {playingAudioId === track.id ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
+                                        </button>
+                                        <div className="flex h-4 flex-1 items-center gap-[2px]">
+                                          {Array.from({ length: 28 }).map((_, i) => (
+                                            <span
+                                              key={i}
+                                              className={`w-[2px] rounded-full transition-colors ${
+                                                playingAudioId === track.id && i < 14 ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
+                                              }`}
+                                              style={{ height: `${30 + ((i * 19) % 70)}%` }}
+                                            />
+                                          ))}
+                                        </div>
+                                        <span className="text-[10.5px] text-[#6c756d] tabular-nums">1:12</span>
+                                      </div>
+                                    </div>
+                                  ))}
+
+                                  {podcasts.map((track) => (
+                                    <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
+                                      <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
+                                            v{track.version}
+                                          </span>
+                                          Podcast · {track.lang}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => setPodcasts((prev) => prev.filter((t) => t.id !== track.id))}
+                                          aria-label="Delete podcast"
+                                          className="cursor-pointer text-[#7a827b] hover:text-red-600"
+                                        >
+                                          <Trash2 className="size-3.5" />
+                                        </button>
+                                      </div>
+                                      <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setPlayingAudioId((cur) => (cur === track.id ? null : track.id))}
+                                          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
+                                          aria-label="Play podcast"
+                                        >
+                                          {playingAudioId === track.id ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
+                                        </button>
+                                        <div className="flex h-4 flex-1 items-center gap-[2px]">
+                                          {Array.from({ length: 28 }).map((_, i) => (
+                                            <span
+                                              key={i}
+                                              className={`w-[2px] rounded-full transition-colors ${
+                                                playingAudioId === track.id && i < 12 ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
+                                              }`}
+                                              style={{ height: `${25 + ((i * 23) % 75)}%` }}
+                                            />
+                                          ))}
+                                        </div>
+                                        <span className="text-[10.5px] text-[#6c756d] tabular-nums">0:54</span>
+                                      </div>
+                                      <div className="mt-2 space-y-1 text-[11px] leading-[1.45] text-[#4a524b]">
+                                        <p><strong className="text-[#3d8b63]">Learner:</strong> So paging lets a program use more memory than RAM?</p>
+                                        <p><strong className="text-[#3d8b63]">Tutor:</strong> Exactly. Active pages stay in RAM, and the page table handles the mapping.</p>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </TabsContent>
 
                             {/* Slides */}
@@ -735,12 +1019,12 @@ export function App() {
                               </div>
                               <div className="rounded-xl border border-[#e6e3dc] bg-[#faf9f6] p-2.5 sm:p-3">
                                 <svg viewBox="0 0 320 185" className="h-auto w-full" aria-label="Knowledge graph">
-                                  <line x1="78" y1="66" x2="160" y2="92" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2" />
-                                  <line x1="160" y1="92" x2="248" y2="54" stroke="#D95F33" strokeOpacity="0.45" strokeWidth="2" />
-                                  <line x1="160" y1="92" x2="238" y2="140" stroke="#C8C2B7" strokeWidth="1.5" strokeDasharray="4 4" />
-                                  <line x1="78" y1="66" x2="98" y2="142" stroke="#C8C2B7" strokeWidth="1.5" strokeDasharray="4 4" />
-                                  <circle cx="78" cy="66" r="15" fill="#FDE8DC" stroke="#D95F33" strokeWidth="1.8" />
-                                  <circle cx="160" cy="92" r="22" fill="#1C1B18" />
+                                  <line x1="78" y1="66" x2="160" y2="92" stroke="#3d8b63" strokeOpacity="0.5" strokeWidth="2" />
+                                  <line x1="160" y1="92" x2="248" y2="54" stroke="#3d8b63" strokeOpacity="0.5" strokeWidth="2" />
+                                  <line x1="160" y1="92" x2="238" y2="140" stroke="#c2c9c0" strokeWidth="1.5" strokeDasharray="4 4" />
+                                  <line x1="78" y1="66" x2="98" y2="142" stroke="#c2c9c0" strokeWidth="1.5" strokeDasharray="4 4" />
+                                  <circle cx="78" cy="66" r="15" fill="#e6f2ea" stroke="#3d8b63" strokeWidth="1.8" />
+                                  <circle cx="160" cy="92" r="22" fill="#222522" />
                                   <circle cx="248" cy="54" r="14" fill="#E6EFE8" stroke="#6F9A78" strokeWidth="1.5" />
                                   <circle cx="238" cy="140" r="13" fill="#ECE8F8" stroke="#8574BA" strokeWidth="1.5" />
                                   <circle cx="98" cy="142" r="12" fill="#FDF2D5" stroke="#C99A3B" strokeWidth="1.5" />
@@ -793,39 +1077,56 @@ export function App() {
                               </div>
                             </TabsContent>
 
-                            {/* Chat */}
+                            {/* Chat (interactive with live typing, thinking dots & grounded citations) */}
                             <TabsContent value="chat" className="m-0 space-y-3">
-                              <div className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-[#1c1b18] px-3.5 py-2 text-[12px] text-[#faf9f6]">
-                                Why does thrashing happen?
+                              <div className="max-h-[210px] space-y-2.5 overflow-y-auto pr-0.5">
+                                {chatMessages.map((msg, idx) =>
+                                  msg.role === 'user' ? (
+                                    <div
+                                      key={idx}
+                                      className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-[#222522] px-3.5 py-2 text-[12px] text-[#f6f5f0]"
+                                    >
+                                      {msg.text}
+                                    </div>
+                                  ) : (
+                                    <div
+                                      key={idx}
+                                      className="rounded-2xl rounded-tl-sm border border-[#e5e8e3] bg-[#fafbf9] p-3 text-[12px] leading-[1.55] text-[#222522]"
+                                    >
+                                      {msg.text}
+                                    </div>
+                                  ),
+                                )}
+                                {chatThinking ? (
+                                  <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#e5e8e3] bg-[#fafbf9] px-3.5 py-2.5">
+                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63]" />
+                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63] [animation-delay:150ms]" />
+                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63] [animation-delay:300ms]" />
+                                  </div>
+                                ) : null}
                               </div>
-                              <div className="rounded-2xl rounded-tl-sm border border-[#e6e3dc] bg-[#faf9f6] p-3">
-                                <StreamingResponse
-                                  status="done"
-                                  actions={false}
-                                  text="When active pages exceed physical RAM, the OS swaps constantly to disk instead of running instructions [05:09]."
-                                  className="text-[12px] leading-[1.55] text-[#1c1b18]"
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  handleSendChat();
+                                }}
+                                className="flex items-center gap-2 rounded-full border border-[#d6dbd4] bg-[#fafbf9] py-1 pr-1 pl-3.5"
+                              >
+                                <input
+                                  type="text"
+                                  value={chatInput}
+                                  onChange={(e) => setChatInput(e.target.value)}
+                                  placeholder="Ask about this lecture…"
+                                  className="min-w-0 flex-1 bg-transparent text-[12px] text-[#222522] outline-none placeholder:text-[#7a827b]"
                                 />
-                              </div>
-                              <ContextCards
-                                label="Sources"
-                                items={[
-                                  {
-                                    id: 'src1',
-                                    title: 'Working set rule',
-                                    snippet: 'Active pages stay in RAM to prevent constant disk swapping.',
-                                    meta: '05:09',
-                                  },
-                                ]}
-                              />
-                              <div className="flex items-center gap-2 rounded-full border border-[#e6e3dc] bg-[#faf9f6] py-1 pr-1 pl-3.5 text-[12px] text-[#858077]">
-                                <span className="flex-1 truncate">Ask about this lecture…</span>
-                                <span className="inline-flex size-7 items-center justify-center rounded-full border border-[#e6e3dc] bg-white text-[#1c1b18]">
-                                  <Mic className="size-3.5" />
-                                </span>
-                                <span className="inline-flex size-7 items-center justify-center rounded-full bg-[#1c1b18] text-white">
+                                <button
+                                  type="submit"
+                                  aria-label="Send message"
+                                  className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white hover:bg-[#3d8b63]"
+                                >
                                   <Send className="size-3" />
-                                </span>
-                              </div>
+                                </button>
+                              </form>
                             </TabsContent>
                           </Tabs>
                         </div>
