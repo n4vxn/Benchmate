@@ -364,58 +364,33 @@ export function App() {
                   {/* Real 3-column Workspace Body (matches extension screenshot) */}
                   <div
                     className={`grid grid-cols-1 ${
-                      paneMode === '3' ? 'lg:grid-cols-[206px_minmax(0,1fr)]' : ''
+                      paneMode === '3' ? 'lg:grid-cols-[54px_minmax(0,1fr)]' : ''
                     }`}
                   >
-                    {/* 1. Real Workspace Sidebar */}
+                    {/* 1. Real Workspace Sidebar (icon-only rail) */}
                     {paneMode === '3' ? (
-                      <aside className="hidden flex-col justify-between border-r border-[#e6e3dc] bg-[#f5f4ef] p-3 lg:flex">
-                        <div>
-                          <div className="mb-4 flex items-center gap-2 px-2 pt-1">
-                            <img src="./benchmate-logo.png" alt="" className="size-6 shrink-0 rounded-[6px]" />
-                            <div className="leading-tight">
-                              <div className="font-serif text-[16px] font-medium text-[#1c1b18]">Benchmate</div>
-                              <div className="text-[10.5px] text-[#858077]">Study workspace</div>
+                      <aside className="hidden flex-col items-center justify-between border-r border-[#e5e8e3] bg-[#f5f6f2] py-3.5 lg:flex">
+                        <div className="flex w-full flex-col items-center gap-4">
+                          <img src="./benchmate-logo.png" alt="Benchmate" className="size-7 shrink-0 rounded-[7px]" />
+                          <div className="flex w-full flex-col items-center gap-1.5">
+                            <div className="relative flex size-9 items-center justify-center text-[#222522]">
+                              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#3d8b63]" />
+                              <House className="size-[18px]" />
                             </div>
-                          </div>
-
-                          <p className="mb-1 px-2.5 text-[10.5px] font-medium text-[#858077]">Workspace</p>
-                          <div className="space-y-0.5 text-[12.5px]">
-                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
-                              <House className="size-3.5" /> Home
+                            <div className="flex size-9 items-center justify-center text-[#7a827b]">
+                              <Waypoints className="size-[18px]" />
                             </div>
-                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
-                              <Waypoints className="size-3.5" /> Graph
+                            <div className="flex size-9 items-center justify-center text-[#7a827b]">
+                              <MessageCircle className="size-[18px]" />
                             </div>
-                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
-                              <MessageCircle className="size-3.5" /> Chat
-                            </div>
-                            <div className="flex items-center gap-2.5 rounded-full px-2.5 py-1.5 text-[#57534e]">
-                              <BookOpenCheck className="size-3.5" /> Review
-                            </div>
-                          </div>
-
-                          <div className="mt-5 flex items-center justify-between px-2.5 text-[10.5px]">
-                            <span className="font-medium text-[#858077]">Recent</span>
-                            <span className="text-[#a8a29e]">All sessions</span>
-                          </div>
-                          <div className="mt-1 space-y-1 text-[12px]">
-                            <div className="truncate rounded-lg bg-[#e8e5dc] px-2.5 py-1.5 font-medium text-[#1c1b18]">
-                              Virtual Memory &amp; Paging
-                            </div>
-                            <div className="truncate rounded-lg px-2.5 py-1.5 text-[#57534e]">
-                              UPI कैसे काम करता है
-                            </div>
-                            <div className="truncate rounded-lg px-2.5 py-1.5 text-[#57534e]">
-                              GATE OS &middot; Deadlocks
+                            <div className="flex size-9 items-center justify-center text-[#7a827b]">
+                              <BookOpenCheck className="size-[18px]" />
                             </div>
                           </div>
                         </div>
 
-                        <div className="border-t border-[#e6e3dc] pt-3">
-                          <div className="flex items-center gap-2 px-2 py-1 text-[12px] text-[#57534e]">
-                            <Settings className="size-3.5" /> Settings
-                          </div>
+                        <div className="flex size-9 items-center justify-center text-[#7a827b]">
+                          <Settings className="size-[18px]" />
                         </div>
                       </aside>
                     ) : null}
