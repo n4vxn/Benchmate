@@ -450,7 +450,7 @@ export function App() {
                               className="relative inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-[#e6e3dc] bg-white text-[#57534e] transition-colors hover:bg-[#f3f1eb] hover:text-[#1c1b18] sm:size-8"
                             >
                               <Bell className="size-3.5 sm:size-4" strokeWidth={1.8} />
-                              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#d95f33] px-1 text-[9px] leading-none font-semibold text-white ring-2 ring-[#faf9f6] tabular-nums sm:h-4 sm:min-w-4 sm:text-[9.5px]">
+                              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#3d8b63] px-1 text-[9px] leading-none font-semibold text-white ring-2 ring-[#faf9f6] tabular-nums sm:h-4 sm:min-w-4 sm:text-[9.5px]">
                                 3
                               </span>
                             </button>
@@ -612,7 +612,7 @@ export function App() {
                                   value={personalNote}
                                   onChange={(e) => setPersonalNote(e.target.value)}
                                   rows={2}
-                                  className="w-full resize-none rounded-xl border border-[#e6e3dc] bg-[#faf9f6] px-3 py-2 text-[12px] text-[#1c1b18] outline-none focus:border-[#d95f33]"
+                                  className="w-full resize-none rounded-xl border border-[#e6e3dc] bg-[#faf9f6] px-3 py-2 text-[12px] text-[#1c1b18] outline-none focus:border-[#3d8b63]"
                                 />
                               </div>
 
@@ -677,7 +677,7 @@ export function App() {
                                     </span>
                                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eeece6]">
                                       <div
-                                        className={`h-full rounded-full bg-[#d95f33] transition-all duration-300 ${
+                                        className={`h-full rounded-full bg-[#3d8b63] transition-all duration-300 ${
                                           podcastPlaying ? 'w-[58%]' : 'w-[46%]'
                                         }`}
                                       />
@@ -685,8 +685,8 @@ export function App() {
                                   </div>
 
                                   <div className="space-y-1 text-[11.5px] leading-[1.45] text-[#44403c]">
-                                    <p><strong className="text-[#d95f33]">Ritu:</strong> So paging lets a program use more memory than RAM?</p>
-                                    <p><strong className="text-[#d95f33]">Aditya:</strong> Bilkul. Active pages stay in RAM, and the page table handles the mapping.</p>
+                                    <p><strong className="text-[#3d8b63]">Ritu:</strong> So paging lets a program use more memory than RAM?</p>
+                                    <p><strong className="text-[#3d8b63]">Aditya:</strong> Bilkul. Active pages stay in RAM, and the page table handles the mapping.</p>
                                   </div>
                                 </div>
 
