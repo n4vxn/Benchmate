@@ -63,7 +63,6 @@ import { TextReveal } from '@/components/beui/text-reveal';
 import { TextShimmer } from '@/components/beui/text-shimmer';
 
 // rareui.com components
-import { GlowOrb } from '@/components/rare/glow-orb';
 import { ScrollProgress } from '@/components/rare/scroll-progress';
 import { StreamingResponse } from '@/components/rare/streaming-response';
 import { TaskList } from '@/components/rare/task-list';
@@ -550,7 +549,7 @@ export function App() {
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1">
                               <div className="flex items-baseline gap-2">
                                 <h3 className="text-[14.5px] font-semibold text-[#1c1b18] sm:text-[15px]">Transcript</h3>
-                                <span className="text-[11px] text-[#858077] sm:text-[11.5px]">4 kept &middot; 1 skipped</span>
+                                <span className="text-[11px] text-[#858077] sm:text-[11.5px]" />
                               </div>
                               <Badge variant="outline" className="rounded-full border-[#e6e3dc] bg-white text-[10.5px] font-normal text-[#57534e]">
                                 हिन्दी &middot; English
@@ -1221,18 +1220,15 @@ export function App() {
                     <p className="text-[11px] font-medium tracking-[0.08em] text-[#78716c] uppercase">Audio revision</p>
                     <CardTitle className="mt-1 font-serif text-[21px] font-medium sm:text-[24px]">Spoken notes &amp; drills</CardTitle>
                   </div>
-                  <div className="shrink-0">
-                    <GlowOrb size={44} state={podcastPlaying || listenActive ? 'speaking' : 'idle'} colors={['#ffb56b', '#ffd98a', '#f2a488']} rim="#d95f33" />
-                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4 px-4 py-4 sm:px-6 sm:py-6">
                 <TaskList
                   size="sm"
-                  accent="#d95f33"
+                  accent="#3d8b63"
                   tasks={[
-                    { id: 'a1', label: 'Audio Notes: spoken recap of any note (Bulbul v3)' },
-                    { id: 'a2', label: '2-Voice Podcast: Aditya & Ritu study dialogue' },
+                    { id: 'a1', label: 'Audiobooks: flowing spoken narration of any note' },
+                    { id: 'a2', label: '2-Voice Podcast: natural study dialogue' },
                     { id: 'a3', label: 'Audio Drill: question, pause, answer' },
                   ]}
                 />
