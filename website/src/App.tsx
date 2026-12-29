@@ -58,9 +58,12 @@ import {
 // beui.dev (6 components)
 import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
 import { DigitSwap } from '@/components/beui/digit-swap';
+import { Loader } from '@/components/beui/loader';
 import { Magnetic } from '@/components/beui/magnetic';
 import { TextReveal } from '@/components/beui/text-reveal';
 import { TextShimmer } from '@/components/beui/text-shimmer';
+import demoTranslationsData from './data/demo-translations.json';
+import demoAudioData from './data/demo-audio.json';
 
 // rareui.com components
 import { ScrollProgress } from '@/components/rare/scroll-progress';
@@ -135,61 +138,23 @@ const FAQ_ITEMS = [
   },
 ];
 
-const MOCK_TRANSLATED_NOTES: Record<
+const DEMO_PROXY_URL = 'https://benchmate-api.naveenov23.workers.dev';
+const MOCK_TRANSLATED_NOTES = demoTranslationsData as Record<
   string,
-  { heading: string; intro: string; bullets: Array<[string, string]> }
-> = {
-  English: {
-    heading: 'Virtual Memory & Paging',
-    intro:
-      'Operating systems split process memory into fixed-size pages so programs can run larger than physical RAM without stepping on each other.',
-    bullets: [
-      ['Page table', 'Maps every virtual address to its physical frame in RAM [04:59].'],
-      ['Page fault', 'Triggered when a required page is still on disk instead of RAM [05:04].'],
-      ['Working set', 'Keeping active pages inside RAM avoids constant swapping and thrashing [05:09].'],
-    ],
-  },
-  Hindi: {
-    heading: 'वर्चुअल मेमोरी और पेजिंग',
-    intro:
-      'ऑपरेटिंग सिस्टम प्रोसेस मेमोरी को फिक्स्ड-साइज पेजों में बांटता है ताकि प्रोग्राम भौतिक RAM से बड़े होने पर भी आसानी से चल सकें।',
-    bullets: [
-      ['पेज टेबल', 'हर वर्चुअल एड्रेस को RAM में उसके भौतिक फ्रेम से मैप करती है [04:59]।'],
-      ['पेज फॉल्ट', 'जब ज़रूरी पेज RAM की बजाय डिस्क पर होता है, तब पेज फॉल्ट ट्रिगर होता है [05:04]।'],
-      ['वर्किंग सेट', 'सक्रिय पेजों को RAM में रखने से बार-बार स्वैपिंग और थ्रैशिंग नहीं होती [05:09]।'],
-    ],
-  },
-  Malayalam: {
-    heading: 'വെർച്വൽ മെമ്മറിയും പേജിംഗും',
-    intro:
-      'പ്രോഗ്രാമുകൾക്ക് RAM-നേക്കാൾ വലിയ മെമ്മറി ഉപയോഗിക്കാൻ കഴിയുന്ന വിധത്തിൽ ഓപ്പറേറ്റിംഗ് സിസ്റ്റം മെമ്മറിയെ നിശ്ചിത വലുപ്പമുള്ള പേജുകളായി വിഭജിക്കുന്നു.',
-    bullets: [
-      ['പേജ് ടേബിൾ', 'ഓരോ വെർച്വൽ വിലാസത്തെയും RAM-ലെ ഫിസിക്കൽ ഫ്രെയിമിലേക്ക് മാപ്പ് ചെയ്യുന്നു [04:59].'],
-      ['പേജ് ഫോൾട്ട്', 'ആവശ്യമായ പേജ് RAM-ന് പകരം ഡിസ്കിൽ ആകുമ്പോൾ പേജ് ഫോൾട്ട് ഉണ്ടാകുന്നു [05:04].'],
-      ['വർക്കിംഗ് സെറ്റ്', 'സജീവ പേജുകൾ RAM-ൽ സൂക്ഷിക്കുന്നത് ത്രാഷിംഗ് ഒഴിവാക്കാൻ സഹായിക്കുന്നു [05:09].'],
-    ],
-  },
-  Tamil: {
-    heading: 'மெய்நிகர் நினைவகம் & பேஜிங்',
-    intro:
-      'RAM அளவை விட பெரிய நிரல்களும் இயங்க, இயங்குதளம் நினைவகத்தை நிலையான அளவிலான பக்கங்களாகப் பிரிக்கிறது.',
-    bullets: [
-      ['பக்க அட்டவணை', 'ஒவ்வொரு மெய்நிகர் முகவரியையும் RAM-ல் உள்ள ஃபிரேமுடன் இணைக்கிறது [04:59].'],
-      ['பக்கப் பிழை', 'தேவையான பக்கம் RAM-ல் இல்லாமல் வட்டில் இருந்தால் பக்கப் பிழை ஏற்படும் [05:04].'],
-      ['செயல்பாட்டு தொகுப்பு', 'செயலில் உள்ள பக்கங்களை RAM-ல் வைத்திருந்தால் த்ராஷிங் தவிர்க்கப்படும் [05:09].'],
-    ],
-  },
-  Bengali: {
-    heading: 'ভার্চুয়াল মেমরি ও পেজিং',
-    intro:
-      'RAM-এর চেয়ে বড় প্রোগ্রাম চালানোর জন্য অপারেটিং সিস্টেম প্রসেস মেমরিকে নির্দিষ্ট আকারের পেজে ভাগ করে।',
-    bullets: [
-      ['পেজ টেবিল', 'প্রতিটি ভার্চুয়াল অ্যাড্রেসকে RAM-এর ফিজিক্যাল ফ্রেমে ম্যাপ করে [04:59]।'],
-      ['পেজ ফল্ট', 'প্রয়োজনীয় পেজ RAM-এ না থেকে ডিস্কে থাকলে পেজ ফল্ট হয় [05:04]।'],
-      ['ওয়ার্কিং সেট', 'সক্রিয় পেজগুলো RAM-এ রাখলে থ্র্যাশিং এড়ানো যায় [05:09]।'],
-    ],
-  },
-};
+  { label: string; heading: string; intro: string; bullets: Array<[string, string]> }
+>;
+const DEMO_AUDIO_MAP = demoAudioData as Record<
+  string,
+  { label: string; url: string; script: string }
+>;
+const NOTE_LANG_ENTRIES = Object.entries(MOCK_TRANSLATED_NOTES);
+const AUDIO_LANG_ENTRIES = Object.entries(DEMO_AUDIO_MAP);
+
+const DEMO_TRANSCRIPT_CONTEXT = `Lecture: Virtual Memory & Paging
+[04:54] जब process को RAM से ज़्यादा memory चाहिए, तो OS pages को disk पर swap करता है।
+[04:59] Page table virtual addresses को physical frames से map करती है।
+[05:04] अगर ज़रूरी page RAM में नहीं है, तो page fault trigger होता है।
+[05:09] Active working set को RAM में रखने से thrashing कम हो जाती है।`;
 
 type SurfaceId = 'workspace' | 'sidepanel';
 
@@ -207,11 +172,14 @@ export function App() {
   const [codeMixMode, setCodeMixMode] = useState<'auto' | 'codemix' | 'roman'>('codemix');
   const [drillRevealed, setDrillRevealed] = useState(false);
   const [notesView, setNotesView] = useState<'generated' | 'personal'>('generated');
-  const [noteLang, setNoteLang] = useState('English');
+  const [noteLang, setNoteLang] = useState('en-IN');
   const [noteVersion, setNoteVersion] = useState('v2');
-  const [audioLang, setAudioLang] = useState('English');
-  const [audioNotes, setAudioNotes] = useState<Array<{ id: string; version: number; lang: string }>>([]);
-  const [podcasts, setPodcasts] = useState<Array<{ id: string; version: number; lang: string; showScript: boolean }>>([]);
+  const [audioLang, setAudioLang] = useState('en-IN');
+  const demoAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const [audioNotes, setAudioNotes] = useState<Array<{ id: string; version: number; lang: string; label: string; url: string }>>([]);
+  const [podcasts, setPodcasts] = useState<Array<{ id: string; version: number; lang: string; label: string; url: string; showScript: boolean }>>([]);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [personalNotesList, setPersonalNotesList] = useState<Array<{ id: string; title: string; body: string }>>([
     {
@@ -232,26 +200,75 @@ export function App() {
   ]);
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const activeNote = MOCK_TRANSLATED_NOTES[noteLang] ?? MOCK_TRANSLATED_NOTES.English;
+  const activeNote = MOCK_TRANSLATED_NOTES[noteLang] ?? MOCK_TRANSLATED_NOTES['en-IN'];
+  const activeAudioEntry = DEMO_AUDIO_MAP[audioLang] ?? DEMO_AUDIO_MAP['en-IN'];
   const activePersonalNote =
     personalNotesList.find((n) => n.id === activePersonalId) ?? personalNotesList[0];
 
-  const handleSendChat = () => {
+  const toggleDemoAudio = useCallback((id: string, url: string) => {
+    const el = demoAudioRef.current;
+    if (!el) return;
+    if (playingAudioId === id) {
+      el.pause();
+      setPlayingAudioId(null);
+      return;
+    }
+    if (el.getAttribute('src') !== url) {
+      el.src = url;
+      setAudioProgress(0);
+    }
+    el.play()
+      .then(() => setPlayingAudioId(id))
+      .catch(() => setPlayingAudioId(null));
+  }, [playingAudioId]);
+
+  const handleSendChat = async () => {
     const q = chatInput.trim();
     if (!q || chatThinking) return;
-    setChatMessages((prev) => [...prev, { role: 'user', text: q }]);
+    const nextHistory = [...chatMessages, { role: 'user' as const, text: q }];
+    setChatMessages(nextHistory);
     setChatInput('');
     setChatThinking(true);
-    window.setTimeout(() => {
+    try {
+      const res = await fetch(`${DEMO_PROXY_URL}/v2/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'sarvam-105b',
+          reasoning_effort: 'low',
+          temperature: 0.3,
+          max_tokens: 320,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are Benchmate, a concise study assistant. Answer strictly using the provided lecture transcript in 1-3 short sentences and include relevant [MM:SS] citations.',
+            },
+            {
+              role: 'user',
+              content: `${DEMO_TRANSCRIPT_CONTEXT}\n\nQuestion: ${q}`,
+            },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const answer = data.choices?.[0]?.message?.content?.trim();
+      if (!answer) throw new Error('Empty response');
+      setChatMessages((prev) => [...prev, { role: 'assistant', text: answer }]);
+    } catch {
       const lower = q.toLowerCase();
-      const reply = lower.includes('fault')
+      const fallback = lower.includes('fault')
         ? 'A page fault fires when a process accesses a virtual page not mapped in RAM, so the OS fetches it from disk and updates the page table [05:04].'
         : lower.includes('table')
           ? 'The page table translates every virtual address into its corresponding physical frame in RAM [04:59].'
           : 'Based on this lecture, keeping the active working set inside RAM avoids excessive disk swapping and keeps execution fast [05:09].';
-      setChatMessages((prev) => [...prev, { role: 'assistant', text: reply }]);
+      setChatMessages((prev) => [...prev, { role: 'assistant', text: fallback }]);
+    } finally {
       setChatThinking(false);
-    }, 650);
+    }
   };
 
   // Measure transitions.dev .t-tabs sliding pill position
@@ -621,11 +638,7 @@ export function App() {
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1">
                               <div className="flex items-baseline gap-2">
                                 <h3 className="text-[14.5px] font-semibold text-[#1c1b18] sm:text-[15px]">Transcript</h3>
-                                <span className="text-[11px] text-[#858077] sm:text-[11.5px]" />
                               </div>
-                              <Badge variant="outline" className="rounded-full border-[#e6e3dc] bg-white text-[10.5px] font-normal text-[#57534e]">
-                                हिन्दी &middot; English
-                              </Badge>
                             </div>
 
                             <div className="space-y-1">
@@ -696,9 +709,9 @@ export function App() {
                                       aria-label="Translate note language"
                                       className="h-7 cursor-pointer rounded-full border border-[#d6dbd4] bg-white px-2.5 text-[11.5px] text-[#222522] outline-none"
                                     >
-                                      {Object.keys(MOCK_TRANSLATED_NOTES).map((lang) => (
-                                        <option key={lang} value={lang}>
-                                          {lang}
+                                      {NOTE_LANG_ENTRIES.map(([code, entry]) => (
+                                        <option key={code} value={code}>
+                                          {entry.label}
                                         </option>
                                       ))}
                                     </select>
@@ -804,8 +817,26 @@ export function App() {
                               )}
                             </TabsContent>
 
-                            {/* Audio: Dedicated tab matching real AudioTab (no empty bars, version tree, CRUD) */}
+                            {/* Audio: Dedicated tab matching real AudioTab (all 11 real Bulbul v3 WAV clips, instant playback, version tree, CRUD) */}
                             <TabsContent value="audio" className="m-0 space-y-3">
+                              <audio
+                                ref={demoAudioRef}
+                                onTimeUpdate={(e) => {
+                                  const el = e.currentTarget;
+                                  if (el.duration > 0) {
+                                    setAudioProgress(el.currentTime / el.duration);
+                                    setAudioDuration(el.duration);
+                                  }
+                                }}
+                                onLoadedMetadata={(e) => {
+                                  setAudioDuration(e.currentTarget.duration || 0);
+                                }}
+                                onEnded={() => {
+                                  setPlayingAudioId(null);
+                                  setAudioProgress(0);
+                                }}
+                                className="hidden"
+                              />
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-serif text-[17px] font-medium text-[#222522]">Audio</span>
                                 <select
@@ -814,9 +845,9 @@ export function App() {
                                   aria-label="Audio voice language"
                                   className="h-7 cursor-pointer rounded-full border border-[#d6dbd4] bg-white px-2.5 text-[11.5px] text-[#222522] outline-none"
                                 >
-                                  {Object.keys(MOCK_TRANSLATED_NOTES).map((lang) => (
-                                    <option key={lang} value={lang}>
-                                      {lang}
+                                  {AUDIO_LANG_ENTRIES.map(([code, entry]) => (
+                                    <option key={code} value={code}>
+                                      {entry.label}
                                     </option>
                                   ))}
                                 </select>
@@ -828,8 +859,9 @@ export function App() {
                                     type="button"
                                     onClick={() => {
                                       const id = `an-${Date.now()}`;
-                                      setAudioNotes([{ id, version: 1, lang: audioLang }]);
-                                      setPlayingAudioId(id);
+                                      const url = activeAudioEntry?.url ?? './demo-audio/audiobook-en-IN.wav';
+                                      setAudioNotes([{ id, version: 1, lang: audioLang, label: activeAudioEntry?.label ?? 'English', url }]);
+                                      toggleDemoAudio(id, url);
                                     }}
                                     className="flex cursor-pointer flex-col items-start gap-2 rounded-2xl border border-[#e5e8e3] bg-[#fafbf9] p-3.5 text-left hover:border-[#c2c9c0]"
                                   >
@@ -838,15 +870,16 @@ export function App() {
                                     </span>
                                     <div>
                                       <div className="text-[12.5px] font-semibold text-[#222522]">Audiobook</div>
-                                      <div className="text-[11px] text-[#6c756d]">Spoken narration · {audioLang}</div>
+                                      <div className="text-[11px] text-[#6c756d]">Spoken narration &middot; {activeAudioEntry?.label ?? 'English'}</div>
                                     </div>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => {
                                       const id = `pc-${Date.now()}`;
-                                      setPodcasts([{ id, version: 1, lang: audioLang, showScript: true }]);
-                                      setPlayingAudioId(id);
+                                      const url = activeAudioEntry?.url ?? './demo-audio/audiobook-en-IN.wav';
+                                      setPodcasts([{ id, version: 1, lang: audioLang, label: activeAudioEntry?.label ?? 'English', url, showScript: true }]);
+                                      toggleDemoAudio(id, url);
                                     }}
                                     className="flex cursor-pointer flex-col items-start gap-2 rounded-2xl border border-[#e5e8e3] bg-[#fafbf9] p-3.5 text-left hover:border-[#c2c9c0]"
                                   >
@@ -855,7 +888,7 @@ export function App() {
                                     </span>
                                     <div>
                                       <div className="text-[12.5px] font-semibold text-[#222522]">Podcast</div>
-                                      <div className="text-[11px] text-[#6c756d]">2-voice recap · {audioLang}</div>
+                                      <div className="text-[11px] text-[#6c756d]">2-voice recap &middot; {activeAudioEntry?.label ?? 'English'}</div>
                                     </div>
                                   </button>
                                 </div>
@@ -868,8 +901,12 @@ export function App() {
                                       variant="outline"
                                       onClick={() => {
                                         const id = `an-${Date.now()}`;
-                                        setAudioNotes((prev) => [{ id, version: prev.length + 1, lang: audioLang }, ...prev]);
-                                        setPlayingAudioId(id);
+                                        const url = activeAudioEntry?.url ?? './demo-audio/audiobook-en-IN.wav';
+                                        setAudioNotes((prev) => [
+                                          { id, version: prev.length + 1, lang: audioLang, label: activeAudioEntry?.label ?? 'English', url },
+                                          ...prev,
+                                        ]);
+                                        toggleDemoAudio(id, url);
                                       }}
                                       className="h-7 gap-1 rounded-full border-[#d6dbd4] px-3 text-[11px]"
                                     >
@@ -881,11 +918,12 @@ export function App() {
                                       variant="outline"
                                       onClick={() => {
                                         const id = `pc-${Date.now()}`;
+                                        const url = activeAudioEntry?.url ?? './demo-audio/audiobook-en-IN.wav';
                                         setPodcasts((prev) => [
-                                          { id, version: prev.length + 1, lang: audioLang, showScript: true },
+                                          { id, version: prev.length + 1, lang: audioLang, label: activeAudioEntry?.label ?? 'English', url, showScript: true },
                                           ...prev,
                                         ]);
-                                        setPlayingAudioId(id);
+                                        toggleDemoAudio(id, url);
                                       }}
                                       className="h-7 gap-1 rounded-full border-[#d6dbd4] px-3 text-[11px]"
                                     >
@@ -893,95 +931,123 @@ export function App() {
                                     </Button>
                                   </div>
 
-                                  {audioNotes.map((track) => (
-                                    <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
-                                      <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
-                                        <span className="inline-flex items-center gap-1.5">
-                                          <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
-                                            v{track.version}
+                                  {audioNotes.map((track) => {
+                                    const isPlaying = playingAudioId === track.id;
+                                    const filledBars = isPlaying ? Math.round(audioProgress * 28) : 0;
+                                    return (
+                                      <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
+                                        <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
+                                          <span className="inline-flex items-center gap-1.5">
+                                            <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
+                                              v{track.version}
+                                            </span>
+                                            Audiobook &middot; {track.label}
                                           </span>
-                                          Audiobook · {track.lang}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() => setAudioNotes((prev) => prev.filter((t) => t.id !== track.id))}
-                                          aria-label="Delete audiobook"
-                                          className="cursor-pointer text-[#7a827b] hover:text-red-600"
-                                        >
-                                          <Trash2 className="size-3.5" />
-                                        </button>
-                                      </div>
-                                      <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => setPlayingAudioId((cur) => (cur === track.id ? null : track.id))}
-                                          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
-                                          aria-label="Play audiobook"
-                                        >
-                                          {playingAudioId === track.id ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
-                                        </button>
-                                        <div className="flex h-4 flex-1 items-center gap-[2px]">
-                                          {Array.from({ length: 28 }).map((_, i) => (
-                                            <span
-                                              key={i}
-                                              className={`w-[2px] rounded-full transition-colors ${
-                                                playingAudioId === track.id && i < 14 ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
-                                              }`}
-                                              style={{ height: `${30 + ((i * 19) % 70)}%` }}
-                                            />
-                                          ))}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (playingAudioId === track.id) {
+                                                demoAudioRef.current?.pause();
+                                                setPlayingAudioId(null);
+                                              }
+                                              setAudioNotes((prev) => prev.filter((t) => t.id !== track.id));
+                                            }}
+                                            aria-label="Delete audiobook"
+                                            className="cursor-pointer text-[#7a827b] hover:text-red-600"
+                                          >
+                                            <Trash2 className="size-3.5" />
+                                          </button>
                                         </div>
-                                        <span className="text-[10.5px] text-[#6c756d] tabular-nums">1:12</span>
+                                        <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleDemoAudio(track.id, track.url)}
+                                            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
+                                            aria-label={isPlaying ? 'Pause audiobook' : 'Play audiobook'}
+                                          >
+                                            {isPlaying ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
+                                          </button>
+                                          <div className="flex h-4 flex-1 items-center gap-[2px]">
+                                            {Array.from({ length: 28 }).map((_, i) => (
+                                              <span
+                                                key={i}
+                                                className={`w-[2px] rounded-full transition-colors ${
+                                                  i < filledBars ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
+                                                }`}
+                                                style={{ height: `${30 + ((i * 19) % 70)}%` }}
+                                              />
+                                            ))}
+                                          </div>
+                                          <span className="text-[10.5px] text-[#6c756d] tabular-nums">
+                                            {audioDuration > 0 && isPlaying
+                                              ? `${Math.floor(audioProgress * audioDuration)}s`
+                                              : 'Play'}
+                                          </span>
+                                        </div>
                                       </div>
-                                    </div>
-                                  ))}
+                                    );
+                                  })}
 
-                                  {podcasts.map((track) => (
-                                    <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
-                                      <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
-                                        <span className="inline-flex items-center gap-1.5">
-                                          <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
-                                            v{track.version}
+                                  {podcasts.map((track) => {
+                                    const isPlaying = playingAudioId === track.id;
+                                    const filledBars = isPlaying ? Math.round(audioProgress * 28) : 0;
+                                    return (
+                                      <div key={track.id} className="rounded-xl border border-[#e5e8e3] bg-[#fafbf9] p-3">
+                                        <div className="mb-2 flex items-center justify-between text-[11px] text-[#6c756d]">
+                                          <span className="inline-flex items-center gap-1.5">
+                                            <span className="rounded-full bg-white px-2 py-0.5 font-mono font-medium text-[#222522]">
+                                              v{track.version}
+                                            </span>
+                                            Podcast &middot; {track.label}
                                           </span>
-                                          Podcast · {track.lang}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() => setPodcasts((prev) => prev.filter((t) => t.id !== track.id))}
-                                          aria-label="Delete podcast"
-                                          className="cursor-pointer text-[#7a827b] hover:text-red-600"
-                                        >
-                                          <Trash2 className="size-3.5" />
-                                        </button>
-                                      </div>
-                                      <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => setPlayingAudioId((cur) => (cur === track.id ? null : track.id))}
-                                          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
-                                          aria-label="Play podcast"
-                                        >
-                                          {playingAudioId === track.id ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
-                                        </button>
-                                        <div className="flex h-4 flex-1 items-center gap-[2px]">
-                                          {Array.from({ length: 28 }).map((_, i) => (
-                                            <span
-                                              key={i}
-                                              className={`w-[2px] rounded-full transition-colors ${
-                                                playingAudioId === track.id && i < 12 ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
-                                              }`}
-                                              style={{ height: `${25 + ((i * 23) % 75)}%` }}
-                                            />
-                                          ))}
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              if (playingAudioId === track.id) {
+                                                demoAudioRef.current?.pause();
+                                                setPlayingAudioId(null);
+                                              }
+                                              setPodcasts((prev) => prev.filter((t) => t.id !== track.id));
+                                            }}
+                                            aria-label="Delete podcast"
+                                            className="cursor-pointer text-[#7a827b] hover:text-red-600"
+                                          >
+                                            <Trash2 className="size-3.5" />
+                                          </button>
                                         </div>
-                                        <span className="text-[10.5px] text-[#6c756d] tabular-nums">0:54</span>
+                                        <div className="flex items-center gap-2 rounded-full border border-[#e5e8e3] bg-white px-2.5 py-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleDemoAudio(track.id, track.url)}
+                                            className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#222522] text-white"
+                                            aria-label={isPlaying ? 'Pause podcast' : 'Play podcast'}
+                                          >
+                                            {isPlaying ? <Pause className="size-3" /> : <Play className="size-3 fill-current" />}
+                                          </button>
+                                          <div className="flex h-4 flex-1 items-center gap-[2px]">
+                                            {Array.from({ length: 28 }).map((_, i) => (
+                                              <span
+                                                key={i}
+                                                className={`w-[2px] rounded-full transition-colors ${
+                                                  i < filledBars ? 'bg-[#3d8b63]' : 'bg-[#d6dbd4]'
+                                                }`}
+                                                style={{ height: `${25 + ((i * 23) % 75)}%` }}
+                                              />
+                                            ))}
+                                          </div>
+                                          <span className="text-[10.5px] text-[#6c756d] tabular-nums">
+                                            {audioDuration > 0 && isPlaying
+                                              ? `${Math.floor(audioProgress * audioDuration)}s`
+                                              : 'Play'}
+                                          </span>
+                                        </div>
+                                        <div className="mt-2 space-y-1 text-[11px] leading-[1.45] text-[#4a524b]">
+                                          <p><strong className="text-[#3d8b63]">Learner:</strong> So paging lets a program use more memory than RAM?</p>
+                                          <p><strong className="text-[#3d8b63]">Tutor:</strong> Exactly. Active pages stay in RAM, and the page table handles the mapping.</p>
+                                        </div>
                                       </div>
-                                      <div className="mt-2 space-y-1 text-[11px] leading-[1.45] text-[#4a524b]">
-                                        <p><strong className="text-[#3d8b63]">Learner:</strong> So paging lets a program use more memory than RAM?</p>
-                                        <p><strong className="text-[#3d8b63]">Tutor:</strong> Exactly. Active pages stay in RAM, and the page table handles the mapping.</p>
-                                      </div>
-                                    </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
                             </TabsContent>
@@ -1098,10 +1164,8 @@ export function App() {
                                   ),
                                 )}
                                 {chatThinking ? (
-                                  <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#e5e8e3] bg-[#fafbf9] px-3.5 py-2.5">
-                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63]" />
-                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63] [animation-delay:150ms]" />
-                                    <span className="size-1.5 animate-pulse rounded-full bg-[#3d8b63] [animation-delay:300ms]" />
+                                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[#e5e8e3] bg-[#fafbf9] px-3.5 py-2.5 text-[#3d8b63]">
+                                    <Loader variant="dots" size={18} label="Thinking" className="text-[#3d8b63]" />
                                   </div>
                                 ) : null}
                               </div>
