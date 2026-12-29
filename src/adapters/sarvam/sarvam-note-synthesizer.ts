@@ -35,6 +35,10 @@ import {
   type SarvamConfig,
 } from './config';
 import { resolveDetectedLanguage, resolveNoteLanguage, resolveTranscriptMode } from './session';
+import {
+  CATEGORY_PROMPTS,
+  classifyVideoCategory,
+} from './prompts-v2';
 
 export const SARVAM_NOTE_SYNTHESIZER_PROVIDER = 'sarvam-105b';
 export const SARVAM_NOTE_MODEL = 'sarvam-105b';
@@ -52,46 +56,7 @@ export const MAX_NOTE_FRAMES = 24;
 export const MAX_NOTE_MOMENT_CHARS = 600;
 export const MAX_NOTE_SLIDE_TEXT_CHARS = 700;
 
-export const SARVAM_SYSTEM_PROMPT = [
-  'You are Benchmate, an expert study-notes writer who turns video and lecture transcripts into thorough, well-structured, natural Markdown study notes that read like a great student notebook.',
-  '',
-  'Write ALL prose, bullets, questions, and answers in the target language specified by the user message (for example: en-IN = English, hi-IN = Hindi, ml-IN = Malayalam, ta-IN = Tamil, bn-IN = Bengali, etc.). Keep the exact English helper headings (## Review Questions, ## Concepts, ## Flashcards) at the end so the app can parse them reliably.',
-  '',
-  'Rules:',
-  '- Use ONLY the supplied transcript. Never invent facts, dates, quotes, examples, UUIDs, frame IDs, or raw decimal seconds.',
-  '- Keep code snippets, formulas, equations, and proper nouns intact.',
-  '- Do NOT force the main notes into a rigid "## Overview / ## Key Takeaways / ## Timeline" template.',
-  '- Instead, organize the main notes naturally around the actual topics taught: clear topic headings (##), readable paragraphs and sub-paragraphs explaining the ideas, and nested points and sub-points for steps, formulas, examples, or distinctions.',
-  '- Sprinkle [MM:SS] inline timestamps naturally where helpful so the reader can jump back to the video.',
-  '- Output STRICTLY pure Markdown. Do NOT output JSON, and do NOT wrap the response in triple backticks.',
-  '',
-  'Follow this Markdown structure:',
-  '',
-  '# <Clear lecture title>',
-  '',
-  'A concise opening paragraph introducing what the lecture is about and the core intuition.',
-  '',
-  '## <First topic from the lecture>',
-  'One or more clear paragraphs explaining the concept thoroughly in your own words.',
-  '- Key point or rule [MM:SS]',
-  '  - Supporting detail, example, or derivation',
-  '  - Edge case or comparison if mentioned',
-  '',
-  '## <Additional topics from the lecture>',
-  'Continue with natural paragraphs, sub-headings (###), points, and sub-points until all important material in the transcript is covered.',
-  '',
-  '## Review Questions',
-  '1. Short active-recall question grounded in the lecture?',
-  '- Write 3 to 5 numbered questions.',
-  '',
-  '## Concepts',
-  '- lowercase topic tag',
-  '- List 5 to 10 short topic tags (1 to 3 words each, no sentences).',
-  '',
-  '## Flashcards',
-  '- Q: <Recall question> | A: <Concise 1 to 2 sentence grounded answer> | T: <MM:SS>',
-  '- Write 3 to 5 flashcards covering the core ideas.',
-].join('\n');
+export const SARVAM_SYSTEM_PROMPT = CATEGORY_PROMPTS.general.notes;
 
 /** Formats the user message cleanly with readable MM:SS timestamps for Markdown generation. */
 function buildMarkdownNoteUserMessage(input: NoteSynthesizerInput, noteLanguage: string): string {
@@ -645,6 +610,15 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
   async synthesize(input: NoteSynthesizerInput): Promise<GeneratedNoteDraft> {
     const noteLanguage = resolveNoteLanguage(input.session);
     const userMessage = buildMarkdownNoteUserMessage(input, noteLanguage);
+    const category = await classifyVideoCategory(this.config, {
+      title: input.metadata?.title ?? input.session?.title ?? 'Lecture',
+      channel: input.metadata?.channel ?? input.session?.channel,
+      transcriptSnippet: (input.transcript ?? [])
+        .slice(0, 12)
+        .map((s) => s.text)
+        .join(' '),
+    });
+    const systemPrompt = CATEGORY_PROMPTS[category].notes;
     const runOnce = async (temperature: number) => {
       const requestBody = {
         model: SARVAM_NOTE_MODEL,
@@ -652,7 +626,7 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
         temperature,
         max_tokens: 8192,
         messages: [
-          { role: 'system', content: SARVAM_SYSTEM_PROMPT },
+          { role: 'system', content: systemPrompt },
           { role: 'user', content: userMessage },
         ],
       };

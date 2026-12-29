@@ -141,6 +141,17 @@ export {
 } from './sarvam-tts';
 
 export {
+  CATEGORY_PROMPTS,
+  VIDEO_CATEGORIES,
+  SARVAM_PRISM_ROUTING_MODEL,
+  SARVAM_PRISM_ROUTING_PATH,
+  classifyVideoCategory,
+  stripEmDashes,
+  type VideoCategory,
+  type CategoryPromptSet,
+} from './prompts-v2';
+
+export {
   SarvamPodcastGenerator,
   createSarvamPodcastGenerator,
   parsePodcastScript,

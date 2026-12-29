@@ -49,17 +49,13 @@ async function getApiKey(): Promise<string> {
   }
 }
 
-const AUDIOBOOK_NARRATION_PROMPT = `You are a friendly human narrator recording a casual, engaging spoken audiobook chapter based strictly on the provided lecture notes.
-Rules:
-- NEVER read the raw video title (video titles often contain pipes, hashtags, channel names, or clickbait). Instead, distill it into a short, natural 2 to 5 word topic name when opening.
-- Start with a warm, conversational 1-sentence intro (like a real person settling in to explain a topic to a friend).
-- Talk like a HUMAN, NOT a textbook or summary reader:
-  - Use natural spoken connectors and light fillers ("So first up,", "Now here's the key idea,", "Basically,", "In plain terms,", "And that brings us to,").
-  - NEVER say a term followed by a rigid definition like "Kinetic energy: the energy of...". Instead say "The first thing to know is kinetic energy. Simply put, it's...".
-  - NEVER read Markdown headings, bullet points, pipes, emojis, or stage directions.
-- Vary sentence length so it breathes naturally when read aloud.
-- Keep it concise (~180 to 250 words, about 60 to 90 seconds).
-- Output ONLY the spoken script in the requested language.`;
+import {
+  CATEGORY_PROMPTS,
+  classifyVideoCategory,
+  stripEmDashes,
+} from '../../adapters/sarvam/prompts-v2';
+
+const AUDIOBOOK_NARRATION_PROMPT = CATEGORY_PROMPTS.general.audiobook;
 
 function stripMarkdownForSpeech(markdown: string): string {
   return markdown
@@ -88,9 +84,14 @@ export async function generateNarrationScript(
   const lang = resolveTtsLanguageCode(languageCode);
 
   try {
+    const category = await classifyVideoCategory(config, {
+      title,
+      transcriptSnippet: noteMarkdown.slice(0, 1200),
+    });
+    const systemPrompt = CATEGORY_PROMPTS[category].audiobook || AUDIOBOOK_NARRATION_PROMPT;
     const response = await sarvamFetchJson<Record<string, unknown>>(
       config,
-      `${config.baseUrl}${SARVAM_CHAT_PATH}`,
+      SARVAM_CHAT_PATH,
       {
         method: 'POST',
         headers: bearerJsonHeaders(config.apiKey),
@@ -100,7 +101,7 @@ export async function generateNarrationScript(
           temperature: 0.5,
           max_tokens: 1500,
           messages: [
-            { role: 'system', content: AUDIOBOOK_NARRATION_PROMPT },
+            { role: 'system', content: systemPrompt },
             {
               role: 'user',
               content: `Target language code: ${lang}\nLecture title: ${title}\n\nLecture notes:\n${noteMarkdown.slice(0, 12_000)}`,
@@ -110,7 +111,7 @@ export async function generateNarrationScript(
       },
       'Audio narration script',
     );
-    const script = extractAssistantContent(response).trim();
+    const script = stripEmDashes(extractAssistantContent(response)).trim();
     if (script.length >= 40) {
       return script;
     }

@@ -1147,15 +1147,16 @@ describe('SarvamNoteSynthesizer', () => {
     const input = baseSynthInput();
     const draft = await synthesizer.synthesize(input);
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(`${BASE_URL}${SARVAM_CHAT_PATH}`);
-    expect(calls[0].url).toBe(`${BASE_URL}/v2/chat/completions`);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].headers['authorization']).toBe(`Bearer ${API_KEY}`);
-    expect(calls[0].headers['content-type']).toBe('application/json');
-    expect(calls[0].headers['api-subscription-key']).toBeUndefined();
+    const chatCalls = calls.filter((c) => c.url.endsWith(SARVAM_CHAT_PATH));
+    expect(chatCalls).toHaveLength(1);
+    expect(chatCalls[0].url).toBe(`${BASE_URL}${SARVAM_CHAT_PATH}`);
+    expect(chatCalls[0].url).toBe(`${BASE_URL}/v2/chat/completions`);
+    expect(chatCalls[0].method).toBe('POST');
+    expect(chatCalls[0].headers['authorization']).toBe(`Bearer ${API_KEY}`);
+    expect(chatCalls[0].headers['content-type']).toBe('application/json');
+    expect(chatCalls[0].headers['api-subscription-key']).toBeUndefined();
 
-    const body = calls[0].body as {
+    const body = chatCalls[0].body as {
       model: string;
       reasoning_effort: string;
       temperature: number;
@@ -1173,17 +1174,13 @@ describe('SarvamNoteSynthesizer', () => {
     expect(body.messages[0].content).toBe(SARVAM_SYSTEM_PROMPT);
     for (const phrase of [
       'Markdown',
-      '## Overview',
-      '## Key Takeaways',
-      '## Timeline',
       '## Review Questions',
       '## Concepts',
       '## Flashcards',
-      'en-IN',
-      'MM:SS',
+      '(M:SS)',
       'Do NOT output JSON',
+      'No em dashes',
       '3 to 5',
-      '4 to 7',
       '5 to 10',
     ]) {
       expect(body.messages[0].content).toContain(phrase);
@@ -1388,8 +1385,8 @@ describe('SarvamNoteSynthesizer', () => {
     expect(error).toBeInstanceOf(SarvamApiError);
     expect(error).toMatchObject({ status: 0, retryable: true });
     expect(String((error as Error).message)).toContain('empty note');
-    // Non-empty JSON with empty contentMarkdown is rejected without a second call.
-    expect(empty.calls).toHaveLength(1);
+    // Non-empty JSON with empty contentMarkdown is rejected without a second chat call.
+    expect(empty.calls.filter((c) => c.url.endsWith(SARVAM_CHAT_PATH))).toHaveLength(1);
 
     const valid = chatFetch(JSON.stringify({ title: '', contentMarkdown: '# T' }));
     const draft = await new SarvamNoteSynthesizer({ apiKey: API_KEY, fetchImpl: valid.fetchImpl }).synthesize(input);
@@ -1462,7 +1459,7 @@ describe('SarvamNoteSynthesizer', () => {
       const error = await synthesizer.synthesize(baseSynthInput()).catch((err: unknown) => err);
       expect(error).toBeInstanceOf(SarvamApiError);
       expect(error).toMatchObject({ status, retryable });
-      expect(calls).toHaveLength(retryable ? 3 : 1);
+      expect(calls.filter((c) => c.url.endsWith(SARVAM_CHAT_PATH))).toHaveLength(retryable ? 3 : 1);
     }
 
     const network = (async () => {

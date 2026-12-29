@@ -48,25 +48,13 @@ export interface PodcastRecapResult {
 export const MAX_PODCAST_NOTE_CHARS = 24_000;
 export const SARVAM_PODCAST_TTS_CONCURRENCY = 3;
 
-const PODCAST_SYSTEM_PROMPT = `You write warm, engaging, natural 2-speaker spoken study recaps based strictly on the provided lecture notes.
-Return ONLY valid JSON with this shape:
-{
-  "title": "Short recap title",
-  "turns": [
-    { "speaker": "tutor", "text": "1-2 natural spoken sentences" },
-    { "speaker": "learner", "text": "1-2 curious follow-up sentences" }
-  ]
-}
-Rules:
-- Exactly 6 to 8 turns alternating between "tutor" and "learner".
-- NEVER read the raw video title (ignore pipes, hashtags, channel names, exam tags). Distill it into a short, natural 2 to 5 word topic name.
-- Turn 1 MUST open warmly like a real podcast host talking to a friend, briefly naming the topic.
-- Talk like real HUMANS, not a summary reader:
-  - Use natural spoken bridges and light conversational reactions ("So first up,", "Right, and basically,", "Wait, so", "That makes sense,", "Here's the cool part,").
-  - NEVER recite "Term: definition" or read headings like "Overview", "Key Takeaways", or bullet points.
-  - Explain concepts naturally ("The first thing is kinetic energy, which is just...").
-- Keep each turn concise (under 28 words) so the whole audio recap is ~45-60 seconds.
-- No markdown, no stage directions, no emojis.`;
+import {
+  CATEGORY_PROMPTS,
+  classifyVideoCategory,
+  stripEmDashes,
+} from './prompts-v2';
+
+const PODCAST_SYSTEM_PROMPT = CATEGORY_PROMPTS.general.podcast;
 
 export function parsePodcastScript(rawContent: string, fallbackTitle: string): { title: string; turns: PodcastTurn[] } {
   const cleaned = stripJsonCodeFence(rawContent);
@@ -166,6 +154,11 @@ Language code to write dialogue in: ${resolvedLang}
 Lecture notes:
 ${trimmedNotes}`;
 
+    const category = await classifyVideoCategory(this.config, {
+      title,
+      transcriptSnippet: trimmedNotes.slice(0, 1200),
+    });
+    const systemPrompt = CATEGORY_PROMPTS[category].podcast || PODCAST_SYSTEM_PROMPT;
     const response = await sarvamFetchJson<unknown>(
       this.config,
       SARVAM_CHAT_PATH,
@@ -178,7 +171,7 @@ ${trimmedNotes}`;
           temperature: 0.5,
           max_tokens: 4096,
           messages: [
-            { role: 'system', content: PODCAST_SYSTEM_PROMPT },
+            { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
         }),
@@ -186,7 +179,7 @@ ${trimmedNotes}`;
       'Sarvam Podcast Script',
     );
 
-    const content = extractAssistantContent(response);
+    const content = stripEmDashes(extractAssistantContent(response));
     const parsed = parsePodcastScript(content, title);
     if (parsed.turns.length === 0) {
       throw new SarvamApiError('The recap service returned an empty conversation. Try again in a moment.', {
