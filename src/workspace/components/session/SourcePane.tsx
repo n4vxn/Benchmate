@@ -2,11 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowSquareOut,
   BookOpen,
-  CaretDown,
-  CaretUp,
   Clock,
   Globe,
-  Lightbulb,
   Microphone,
   NotePencil,
   Play,
@@ -15,9 +12,8 @@ import {
   YoutubeLogo,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
-import { ActionSwapBlurIcon, ActionSwapBlurText } from '@/components/beui/action-swap-blur';
+import { ActionSwapBlurText } from '@/components/beui/action-swap-blur';
 import { TextReveal } from '@/components/beui/text-reveal';
-import { IconTip } from './IconTip';
 import type { SessionBundle } from '../../data/types';
 import { formatTimestamp } from '../../../shared/format';
 import { sendBackgroundCommand } from '../../../shared/messaging';
@@ -26,7 +22,6 @@ import type { EngineSnapshot, TranscriptMode } from '../../../shared/types';
 import { hostnameLabel, isSafeHttpUrl } from '../../../shared/ui-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   Empty,
   EmptyDescription,
@@ -36,7 +31,6 @@ import {
 } from '@/components/ui/empty';
 import { Item, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { RenderedMarkdown } from '../shared/RenderedMarkdown';
 import { TranscriptRow } from './TranscriptRow';
 
 export interface SourcePaneProps {
@@ -80,10 +74,10 @@ function backgroundAvailable(): boolean {
  */
 export function SourcePane({
   bundle,
-  summaryExpanded,
-  onToggleSummary,
-  onEditInNotes,
-  canEditInNotes = true,
+  summaryExpanded: _summaryExpanded,
+  onToggleSummary: _onToggleSummary,
+  onEditInNotes: _onEditInNotes,
+  canEditInNotes: _canEditInNotes = true,
   onReloadBundle,
 }: SourcePaneProps) {
   const { session, playlist, transcript } = bundle;
@@ -164,7 +158,12 @@ export function SourcePane({
   const hasSummary = summary.length > 0;
   // Only clip + fade summaries that can actually overflow the collapsed height.
   const canExpand = summary.length > 200;
-  const summaryClipped = hasSummary && !summaryExpanded && canExpand;
+  void _summaryExpanded;
+  void _onToggleSummary;
+  void _onEditInNotes;
+  void _canEditInNotes;
+  void hasSummary;
+  void canExpand;
 
   // Resume timestamp: furthest watched position (or last transcript end / buffered seconds).
   const maxWatchedEnd = (session.watchedRanges ?? []).reduce(
@@ -384,106 +383,7 @@ export function SourcePane({
           </div>
         </header>
 
-        <Card
-          role="region"
-          className="session-summary mt-6 gap-0 overflow-hidden rounded-2xl border-[var(--border-default)] bg-[var(--surface-card)] py-0 shadow-none"
-          aria-label="Concise summary"
-        >
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-[22px] pt-5 pb-0">
-            <span className="inline-flex items-center gap-2.5 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-              <span
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--tile-cream)] text-[var(--accent)]"
-                aria-hidden="true"
-              >
-                <Lightbulb size={16} weight="duotone" className="size-4" />
-              </span>
-              <span>Concise summary</span>
-            </span>
-            {hasSummary ? (
-              <IconTip
-                label={
-                  canExpand ? (summaryExpanded ? 'Show less' : 'Show all') : 'Summary fits without expanding'
-                }
-                side="left"
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={onToggleSummary}
-                  disabled={!canExpand}
-                  aria-expanded={canExpand ? summaryExpanded : undefined}
-                  aria-controls="session-summary-body"
-                  aria-label={summaryExpanded ? 'Collapse summary' : 'Expand summary'}
-                  className="-mr-2 rounded-full text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-                >
-                  <ActionSwapBlurIcon value={summaryExpanded ? 'up' : 'down'} className="size-4">
-                    {summaryExpanded ? (
-                      <CaretUp size={16} weight="bold" className="size-4" aria-hidden="true" />
-                    ) : (
-                      <CaretDown size={16} weight="bold" className="size-4" aria-hidden="true" />
-                    )}
-                  </ActionSwapBlurIcon>
-                </Button>
-              </IconTip>
-            ) : null}
-          </CardHeader>
-
-          <CardContent className="px-[22px] pt-3 pb-[14px]">
-            {hasSummary ? (
-              <div
-                id="session-summary-body"
-                className={`session-summary__body${summaryClipped ? ' is-collapsed is-clipped' : ''}`}
-              >
-                <RenderedMarkdown markdown={bundle.summaryMarkdown} />
-              </div>
-            ) : (
-              <Empty className="items-start gap-1 border-0 p-0 text-left">
-                <EmptyHeader className="max-w-none items-start gap-1 text-left">
-                  <EmptyTitle className="text-[13px] font-medium text-[var(--text-primary)]">
-                    No summary yet
-                  </EmptyTitle>
-                  <EmptyDescription className="text-[13px] leading-normal text-[var(--text-secondary)]">
-                    Let a little audio buffer, then pause or generate a note.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
-
-            <div className="mt-3 flex min-h-7 items-center justify-between gap-2">
-              {hasSummary && canExpand ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={onToggleSummary}
-                  aria-expanded={summaryExpanded}
-                  aria-controls="session-summary-body"
-                  className="-ml-2 text-[12px] font-medium text-[var(--text-secondary)] underline-offset-[3px] hover:bg-transparent hover:text-[var(--text-primary)] hover:underline"
-                >
-                  {summaryExpanded ? 'Show less' : 'Show all'}
-                </Button>
-              ) : (
-                <span aria-hidden="true" />
-              )}
-              {canEditInNotes ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={onEditInNotes}
-                  className="-mr-2 gap-1.5 text-[12px] font-medium text-[var(--text-primary)] underline-offset-[3px] hover:bg-transparent hover:text-[var(--text-primary)] hover:underline"
-                  title="Open the Notes tab and start typing your own notes"
-                >
-                  <NotePencil size={13} className="size-[13px]" aria-hidden="true" />
-                  <span>Edit in notes</span>
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-
-        <section className="session-transcript" aria-label="Transcript">
+        <section className="session-transcript mt-6" aria-label="Transcript">
           <div className="session-transcript__head">
             <h2 className="session-transcript__title">
               <TextReveal as="span" text="Transcript" stagger={0.025} blur={6} />

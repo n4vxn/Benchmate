@@ -88,10 +88,10 @@ const DEFAULT_NOTE_LANGUAGE = 'en-IN';
 const LANGUAGE_CODES: ReadonlySet<string> = new Set(LANGUAGE_OPTIONS.map((option) => option.code));
 
 const REGEN_STEPS = [
-  'Preparing transcript',
-  'Picking key moments',
+  'Reading saved transcript',
+  'Picking the best layout',
   'Writing notes',
-  'Updating quiz & Anki cards',
+  'Saving note version',
 ] as const;
 
 function normalizeNoteLanguage(value: string | null | undefined): string {

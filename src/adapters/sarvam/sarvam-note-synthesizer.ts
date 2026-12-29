@@ -618,7 +618,13 @@ export class SarvamNoteSynthesizer implements NoteSynthesizerAdapter {
         .map((s) => s.text)
         .join(' '),
     });
-    const systemPrompt = CATEGORY_PROMPTS[category].notes;
+    const systemPrompt = `${CATEGORY_PROMPTS[category].notes}
+
+Strict language & formatting check:
+- Write 100% of prose, topic headings, sub-headings, and bullet labels in the target language (${noteLanguage}) ONLY. Do NOT leave English headings like "Setup", "Derivation", "Result", or code-mixed English filler when the target language is not en-IN (keep only math symbols, chemical formulas, units, code, and proper nouns).
+- Always capitalize the first letter of every sentence and bullet point in Latin-script text.
+- Put timestamps as subtle trailing (M:SS) right after the clause, never raw [MM:SS] brackets.
+- Never use em dashes.`;
     const runOnce = async (temperature: number) => {
       const requestBody = {
         model: SARVAM_NOTE_MODEL,
