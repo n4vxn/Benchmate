@@ -527,11 +527,18 @@ export interface CaptureFrameRequestCommand {
   reason: FrameTriggerReason;
 }
 
+/** Requests the active video element to start playing if it is paused. */
+export interface PlayVideoCommand {
+  target: 'youtube-content';
+  type: 'PLAY_VIDEO';
+}
+
 export type ContentCommand =
   | GetContentStateCommand
   | PingContentCommand
   | SetObservingCommand
-  | CaptureFrameRequestCommand;
+  | CaptureFrameRequestCommand
+  | PlayVideoCommand;
 
 export interface ContentPongResponse {
   ok: true;

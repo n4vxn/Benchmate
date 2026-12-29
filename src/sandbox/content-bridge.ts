@@ -71,6 +71,13 @@ export function installContentBridge(): ContentBridgeHandle {
         }
         return { ok: true, observing };
       }
+      case 'PLAY_VIDEO': {
+        const video = observer.getActiveVideoElement();
+        if (video && video.paused) {
+          void video.play().catch(() => {});
+        }
+        return { ok: true };
+      }
       case 'CAPTURE_FRAME_REQUEST': {
         const video = observer.getActiveVideoElement();
         const outcome = captureVideoFrame(video);

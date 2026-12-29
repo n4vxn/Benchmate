@@ -65,6 +65,21 @@ export function attachEngineRuntime(
           });
       };
 
+      if (command.type === 'START_LISTENING' && typeof command.tabId === 'number') {
+        try {
+          void chrome.tabs.sendMessage(
+            command.tabId,
+            { target: 'youtube-content', type: 'PLAY_VIDEO' },
+            () => {
+              // Ignore missing content script errors so recording always proceeds.
+              void chrome.runtime?.lastError;
+            },
+          );
+        } catch {
+          // Best-effort only.
+        }
+      }
+
       if (
         command.type === 'START_LISTENING' &&
         !command.streamId &&

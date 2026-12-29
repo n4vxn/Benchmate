@@ -68,6 +68,15 @@ function bootstrap(): void {
       return undefined;
     }
 
+    if (command.type === 'PLAY_VIDEO') {
+      const video = observer.getActiveVideoElement();
+      if (video && video.paused) {
+        void video.play().catch(() => {});
+      }
+      sendResponse({ ok: true });
+      return undefined;
+    }
+
     if (command.type === 'CAPTURE_FRAME_REQUEST') {
       const request = message as CaptureFrameRequestCommand;
       const video = observer.getActiveVideoElement();
