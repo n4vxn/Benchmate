@@ -274,6 +274,11 @@
   flex-direction: column;
 }
 
+.study-body[data-state='inactive'],
+.study-body[hidden] {
+  display: none !important;
+}
+
 .study-body:focus-visible {
   outline-offset: -2px;
   border-radius: 0 0 var(--surface-radius) var(--surface-radius);
