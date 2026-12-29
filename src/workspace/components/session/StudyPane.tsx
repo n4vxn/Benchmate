@@ -10,6 +10,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { EngineSnapshot } from '../../../shared/types';
 import type { SessionBundle } from '../../data/types';
+import { useActiveSessionJobFlags } from '../../lib/activeJobs';
 import type { SessionTab } from './types';
 import { NotesTab } from './NotesTab';
 import { SlidesTab } from './SlidesTab';
@@ -74,6 +75,16 @@ export function StudyPane({
   const pillRef = useRef<HTMLSpanElement>(null);
   const snappedRef = useRef(false);
   const [chatPrefill, setChatPrefill] = useState<ChatPrefill | null>(null);
+  const jobFlags = useActiveSessionJobFlags(bundle.session.id);
+  const runtimeGenerating =
+    engineSnapshot?.runtime.sessionId === bundle.session.id &&
+    engineSnapshot.runtime.state === 'GENERATING';
+  const tabBusy: Partial<Record<SessionTab, boolean>> = {
+    notes: jobFlags.notes || runtimeGenerating,
+    quiz: jobFlags.quiz,
+    audio: jobFlags.audio,
+    chat: jobFlags.chat,
+  };
 
   const positionPill = useCallback((animate: boolean) => {
     const list = listRef.current;
@@ -161,17 +172,27 @@ export function StudyPane({
             className="t-tabs study-tabs"
           >
             <span ref={pillRef} className="t-tabs-pill study-tabs-pill" aria-hidden="true" />
-            {STUDY_TABS.map(({ id, label, Icon }) => (
-              <TabsTrigger key={id} value={id} className="t-tab study-tab">
-                <Icon
-                  size={14}
-                  weight="duotone"
-                  className="study-tab__icon size-[14px] shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 whitespace-nowrap">{label}</span>
-              </TabsTrigger>
-            ))}
+            {STUDY_TABS.map(({ id, label, Icon }) => {
+              const busy = Boolean(tabBusy[id]);
+              return (
+                <TabsTrigger key={id} value={id} className="t-tab study-tab">
+                  <Icon
+                    size={14}
+                    weight="duotone"
+                    className="study-tab__icon size-[14px] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 whitespace-nowrap">{label}</span>
+                  {busy ? (
+                    <span
+                      className="size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--accent)]"
+                      aria-label={`${label} working in background`}
+                      title={`${label} is working in the background`}
+                    />
+                  ) : null}
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
         </div>
 
@@ -196,7 +217,11 @@ export function StudyPane({
         <TabsContent value="audio" className="study-body study-body--scroll">
           <AudioTab bundle={bundle} />
         </TabsContent>
-        <TabsContent value="chat" className="study-body study-body--chat">
+        <TabsContent
+          value="chat"
+          forceMount
+          className="study-body study-body--chat data-[state=inactive]:hidden"
+        >
           <ChatTab bundle={bundle} prefill={chatPrefill} />
         </TabsContent>
       </Tabs>

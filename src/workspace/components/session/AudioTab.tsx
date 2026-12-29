@@ -19,8 +19,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import type { PodcastTurn } from '../../../adapters/sarvam';
 import type { SessionBundle } from '../../data/types';
+import {
+  addAudioTrack,
+  removeAudioTrack,
+  setAudioLoading,
+  setAudioShowScriptId,
+  useAudioSessionState,
+} from '../../lib/activeJobs';
 import { generateNarrationScript, generatePodcastRecap, generateSpeechTrack } from '../../lib/audio';
 
 const VOICE_LANGUAGES = [
@@ -52,16 +58,6 @@ function formatSec(value: number): string {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
-}
-
-interface TrackState {
-  id: string;
-  version: number;
-  lang: string;
-  url: string;
-  dispose: () => void;
-  title?: string;
-  script?: PodcastTurn[];
 }
 
 interface MiniWaveformPlayerProps {
@@ -224,17 +220,15 @@ export interface AudioTabProps {
 }
 
 export function AudioTab({ bundle }: AudioTabProps) {
+  const sessionId = bundle.session.id;
   const defaultLang = useMemo(() => {
     const raw = bundle.savedNote?.language ?? bundle.session.noteLanguage ?? 'en-IN';
     return VOICE_LANGUAGES.some((l) => l.code === raw) ? raw : 'en-IN';
   }, [bundle.savedNote?.language, bundle.session.noteLanguage]);
 
   const [voiceLang, setVoiceLang] = useState(defaultLang);
-  const [noteTracks, setNoteTracks] = useState<TrackState[]>([]);
-  const [podcastTracks, setPodcastTracks] = useState<TrackState[]>([]);
-  const [loading, setLoading] = useState<'note' | 'podcast' | null>(null);
-  const [showScriptId, setShowScriptId] = useState<string | null>(null);
-  const tracksRef = useRef<TrackState[]>([]);
+  const { loading, noteTracks, podcastTracks, showScriptId } = useAudioSessionState(sessionId);
+  const justGeneratedIdRef = useRef<string | null>(null);
 
   const markdown = bundle.note?.markdown ?? '';
   const hasContent = markdown.trim().length > 0;
@@ -245,85 +239,64 @@ export function AudioTab({ bundle }: AudioTabProps) {
     setVoiceLang(defaultLang);
   }, [defaultLang]);
 
-  useEffect(() => {
-    tracksRef.current = [...noteTracks, ...podcastTracks];
-  }, [noteTracks, podcastTracks]);
-
-  useEffect(() => {
-    return () => {
-      for (const track of tracksRef.current) {
-        track.dispose();
-      }
-    };
-  }, []);
-
   const handleGenerateNoteAudio = useCallback(async () => {
     if (!hasContent || loading) return;
-    setLoading('note');
+    setAudioLoading(sessionId, 'note');
     try {
       const introFn = AUDIO_NOTE_INTROS[voiceLang] ?? AUDIO_NOTE_INTROS['en-IN'];
       const intro = introFn(title);
       const speechInput = await generateNarrationScript(title, markdown, voiceLang, intro);
       const next = await generateSpeechTrack(speechInput, voiceLang);
-      setNoteTracks((prev) => [
-        {
-          id: `note-${Date.now()}`,
-          version: prev.length + 1,
-          lang: langLabel,
-          url: next.url,
-          dispose: next.dispose,
-        },
-        ...prev,
-      ]);
+      const id = `note-${Date.now()}`;
+      justGeneratedIdRef.current = id;
+      addAudioTrack(sessionId, 'note', {
+        id,
+        lang: langLabel,
+        url: next.url,
+        dispose: next.dispose,
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate audiobook.');
     } finally {
-      setLoading(null);
+      setAudioLoading(sessionId, null);
     }
-  }, [hasContent, langLabel, loading, markdown, title, voiceLang]);
+  }, [hasContent, langLabel, loading, markdown, sessionId, title, voiceLang]);
 
   const handleGeneratePodcast = useCallback(async () => {
     if (!hasContent || loading) return;
-    setLoading('podcast');
+    setAudioLoading(sessionId, 'podcast');
     try {
       const next = await generatePodcastRecap(title, markdown, voiceLang);
       const id = `podcast-${Date.now()}`;
-      setPodcastTracks((prev) => [
-        {
-          id,
-          version: prev.length + 1,
-          lang: langLabel,
-          url: next.url,
-          dispose: next.dispose,
-          title: next.title,
-          script: next.script,
-        },
-        ...prev,
-      ]);
-      setShowScriptId(id);
+      justGeneratedIdRef.current = id;
+      addAudioTrack(sessionId, 'podcast', {
+        id,
+        lang: langLabel,
+        url: next.url,
+        dispose: next.dispose,
+        title: next.title,
+        script: next.script,
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate podcast.');
     } finally {
-      setLoading(null);
+      setAudioLoading(sessionId, null);
     }
-  }, [hasContent, langLabel, loading, markdown, title, voiceLang]);
+  }, [hasContent, langLabel, loading, markdown, sessionId, title, voiceLang]);
 
-  const handleDeleteNoteTrack = useCallback((id: string) => {
-    setNoteTracks((prev) => {
-      const target = prev.find((t) => t.id === id);
-      target?.dispose();
-      return prev.filter((t) => t.id !== id);
-    });
-  }, []);
+  const handleDeleteNoteTrack = useCallback(
+    (id: string) => {
+      removeAudioTrack(sessionId, 'note', id);
+    },
+    [sessionId],
+  );
 
-  const handleDeletePodcastTrack = useCallback((id: string) => {
-    setPodcastTracks((prev) => {
-      const target = prev.find((t) => t.id === id);
-      target?.dispose();
-      return prev.filter((t) => t.id !== id);
-    });
-    setShowScriptId((cur) => (cur === id ? null : cur));
-  }, []);
+  const handleDeletePodcastTrack = useCallback(
+    (id: string) => {
+      removeAudioTrack(sessionId, 'podcast', id);
+    },
+    [sessionId],
+  );
 
   const hasAnyTrack = noteTracks.length > 0 || podcastTracks.length > 0;
   const safeSlug = title.slice(0, 40).replace(/[^\w-]+/g, '-');
@@ -507,7 +480,7 @@ export function AudioTab({ bundle }: AudioTabProps) {
                   <MiniWaveformPlayer
                     url={track.url}
                     downloadName={`${safeSlug}-audiobook-v${track.version}.wav`}
-                    autoPlay={idx === 0}
+                    autoPlay={idx === 0 && justGeneratedIdRef.current === track.id}
                   />
                 </div>
               ))}
@@ -577,13 +550,15 @@ export function AudioTab({ bundle }: AudioTabProps) {
                   <MiniWaveformPlayer
                     url={track.url}
                     downloadName={`${safeSlug}-podcast-v${track.version}.wav`}
-                    autoPlay={idx === 0}
+                    autoPlay={idx === 0 && justGeneratedIdRef.current === track.id}
                   />
                   {track.script && track.script.length > 0 ? (
                     <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
                       <button
                         type="button"
-                        onClick={() => setShowScriptId((cur) => (cur === track.id ? null : track.id))}
+                        onClick={() =>
+                          setAudioShowScriptId(sessionId, showScriptId === track.id ? null : track.id)
+                        }
                         className="mb-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       >
                         {showScriptId === track.id ? 'Hide script' : 'Show script'}

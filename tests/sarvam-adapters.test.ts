@@ -1171,7 +1171,9 @@ describe('SarvamNoteSynthesizer', () => {
     expect(body.max_tokens).toBe(8192);
     expect(body.messages).toHaveLength(2);
     expect(body.messages.map((message) => message.role)).toEqual(['system', 'user']);
-    expect(body.messages[0].content).toBe(SARVAM_SYSTEM_PROMPT);
+    expect(body.messages[0].content).toContain(SARVAM_SYSTEM_PROMPT);
+    expect(body.messages[0].content).toContain('Strict language & formatting check:');
+    expect(body.messages[0].content).toContain('hi-IN');
     for (const phrase of [
       'Markdown',
       '## Review Questions',

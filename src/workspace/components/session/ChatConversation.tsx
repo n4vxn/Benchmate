@@ -19,6 +19,7 @@ import {
   User,
 } from '@phosphor-icons/react';
 import { generateSpeechTrack } from '../../lib/audio';
+import { setChatPendingJob } from '../../lib/activeJobs';
 import { VoiceMicButton } from './VoiceMicButton';
 import type { ChatCitation, ChatMessage } from '../../data/types';
 import { formatTimestamp } from '../../../shared/format';
@@ -450,6 +451,13 @@ export function ChatConversation({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the scope or adapter changes
   }, [scopeKey, persistence]);
+
+  useEffect(() => {
+    setChatPendingJob(scopeKey, pending);
+    return () => {
+      setChatPendingJob(scopeKey, false);
+    };
+  }, [pending, scopeKey]);
 
   useEffect(
     () => () => {

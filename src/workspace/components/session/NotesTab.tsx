@@ -28,6 +28,12 @@ import { LANGUAGE_OPTIONS, languageLabel } from '../../../shared/settings';
 import type { EngineSnapshot } from '../../../shared/types';
 import { unwrapRawNoteJson } from '../../../adapters/sarvam/sarvam-note-synthesizer';
 import { deleteNoteVersion, updateNoteContent } from '../../../storage/repository';
+import {
+  clearNoteRegenJob,
+  markNoteRegenAwaiting,
+  startNoteRegenJob,
+  useNoteRegenJob,
+} from '../../lib/activeJobs';
 import { RenderedMarkdown } from '../shared/RenderedMarkdown';
 import {
   SelectionActions,
@@ -205,14 +211,7 @@ export function NotesTab({
   const [text, setText] = useState<string>(() => readPersonalNotes(sessionId));
   const [saveError, setSaveError] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [requestingRegen, setRequestingRegen] = useState(false);
-  const [awaitingRegen, setAwaitingRegen] = useState<{
-    sessionId: string;
-    startedAt: number;
-    prevNoteCount: number;
-    prevNoteKey: string;
-    prevError: string;
-  } | null>(null);
+  const activeRegenJob = useNoteRegenJob(sessionId);
   const [regenStep, setRegenStep] = useState(0);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -277,23 +276,25 @@ export function NotesTab({
     setNoteLanguage(noteLanguageTarget);
   }, [sessionId, noteKey, noteLanguageTarget]);
 
-  // Derived live regeneration state: stays active through async background work
-  // and also reflects notes started from the extension side panel.
+  // Derived live regeneration state: persists in activeJobs across tab/session
+  // switches and also reflects notes started from the extension side panel.
   const runtime = engineSnapshot?.runtime ?? null;
   const runtimeForSession = runtime !== null && runtime.sessionId === sessionId;
   const runtimeGenerating = runtimeForSession && runtime.state === 'GENERATING';
   const runtimeError = runtimeForSession && typeof runtime.lastError === 'string' ? runtime.lastError.trim() : '';
-  const waitingForThisSession = awaitingRegen !== null && awaitingRegen.sessionId === sessionId;
+  const requestingRegen = Boolean(activeRegenJob?.requesting);
+  const awaitingRegen = activeRegenJob && !activeRegenJob.requesting ? activeRegenJob : null;
+  const waitingForThisSession = awaitingRegen !== null;
   const regenerating = requestingRegen || waitingForThisSession || runtimeGenerating;
 
-  // Clear awaitingRegen once a fresh note arrives, a real error surfaces, or 60s elapses.
+  // Clear activeRegenJob once a fresh note arrives, a real error surfaces, or 60s elapses.
   useEffect(() => {
     if (!awaitingRegen || awaitingRegen.sessionId !== sessionId) return undefined;
     const noteArrived =
       notes.length > awaitingRegen.prevNoteCount ||
       (noteKey !== awaitingRegen.prevNoteKey && Boolean(bundle.note));
     if (noteArrived) {
-      setAwaitingRegen(null);
+      clearNoteRegenJob(sessionId);
       setSelectedNoteId(null);
       const latestVer = notes[0]?.version ?? bundle.note?.version;
       toast.success(
@@ -307,20 +308,18 @@ export function NotesTab({
       runtimeError &&
       runtimeError !== awaitingRegen.prevError
     ) {
-      setAwaitingRegen(null);
+      clearNoteRegenJob(sessionId);
       toast.error(runtimeError);
       return undefined;
     }
     const elapsed = Date.now() - awaitingRegen.startedAt;
     if (elapsed >= 60_000) {
-      setAwaitingRegen(null);
+      clearNoteRegenJob(sessionId);
       toast.error('Note generation is taking longer than expected. Check the transcript and try again.');
       return undefined;
     }
     const timeoutId = window.setTimeout(() => {
-      setAwaitingRegen((current) =>
-        current && current.sessionId === sessionId ? null : current,
-      );
+      clearNoteRegenJob(sessionId);
     }, 60_000 - elapsed);
     return () => window.clearTimeout(timeoutId);
   }, [awaitingRegen, bundle.note, noteKey, notes, runtime, runtimeError, runtimeForSession, sessionId]);
@@ -357,7 +356,6 @@ export function NotesTab({
     setEditing(false);
     setEditDraft('');
     setSelectionText('');
-    setAwaitingRegen((current) => (current && current.sessionId === sessionId ? current : null));
   }, [sessionId]);
 
   const handleSelectPersonalNote = useCallback(
@@ -428,19 +426,30 @@ export function NotesTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on stable identity strings
   }, [sessionId, noteKey, sectionsKey, showingOlder, selectedNoteId]);
 
-  // While a regeneration request is in flight, step through the pipeline once.
-  // The steps are only on screen during `regenerating`; nothing advances after.
+  // While a regeneration request is in flight, step through the pipeline based
+  // on elapsed time so switching tabs and returning keeps the right progress step.
   useEffect(() => {
     if (!regenerating) {
       setRegenStep(0);
       return undefined;
     }
-    setRegenStep(0);
+    const computeStep = () => {
+      if (!activeRegenJob) return null;
+      const elapsed = Math.max(0, Date.now() - activeRegenJob.startedAt);
+      return Math.min(Math.floor(elapsed / 720), REGEN_STEPS.length);
+    };
+    const initial = computeStep();
+    setRegenStep(initial ?? 0);
     const id = window.setInterval(() => {
-      setRegenStep((step) => Math.min(step + 1, REGEN_STEPS.length));
+      const fromJob = computeStep();
+      if (fromJob !== null) {
+        setRegenStep(fromJob);
+      } else {
+        setRegenStep((step) => Math.min(step + 1, REGEN_STEPS.length));
+      }
     }, 720);
     return () => window.clearInterval(id);
-  }, [regenerating]);
+  }, [activeRegenJob, regenerating]);
 
   // "Edit in notes" from the source pane: switch to Your notes and focus the textarea.
   useEffect(() => {
@@ -475,35 +484,37 @@ export function NotesTab({
       toast.error('Connect the extension background to regenerate notes.');
       return;
     }
+    const targetSessionId = bundle.session.id;
     setNotesView('generated');
-    setRequestingRegen(true);
-    const snapshotBefore = {
-      sessionId: bundle.session.id,
+    startNoteRegenJob({
+      sessionId: targetSessionId,
       startedAt: Date.now(),
+      noteLanguage,
       prevNoteCount: notes.length,
       prevNoteKey: noteKey,
       prevError: runtimeError,
-    };
+      requesting: true,
+    });
     try {
       const result = await sendBackgroundCommand<EngineSnapshot>({
         target: 'background',
         type: 'REGENERATE_NOTE',
-        sessionId: bundle.session.id,
+        sessionId: targetSessionId,
         noteLanguage,
       });
       if (!result.ok) {
+        clearNoteRegenJob(targetSessionId);
         toast.error(result.message || 'Could not regenerate the note.');
         return;
       }
       // Keep loading card & spinner visible until the saved note actually lands.
-      setAwaitingRegen(snapshotBefore);
+      markNoteRegenAwaiting(targetSessionId);
       setSelectedNoteId(null);
       setEditing(false);
       onReloadBundle?.();
     } catch (error) {
+      clearNoteRegenJob(targetSessionId);
       toast.error(error instanceof Error ? error.message : 'Could not regenerate the note.');
-    } finally {
-      setRequestingRegen(false);
     }
   }, [bundle.session.id, noteKey, noteLanguage, notes.length, onReloadBundle, regenerating, runtimeError]);
 

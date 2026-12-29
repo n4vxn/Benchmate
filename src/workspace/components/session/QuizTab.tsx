@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ArrowsClockwise, DownloadSimple, Question } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { AnimatedCounter } from '@/components/rare/animated-counter';
@@ -8,6 +8,7 @@ import { TextReveal } from '@/components/beui/text-reveal';
 import { Loader } from '@/components/beui/loader';
 import type { SessionBundle } from '../../data/types';
 import { generateMoreQuiz } from '../../data';
+import { setQuizGenerating, useQuizGenerating } from '../../lib/activeJobs';
 import { buildAnkiTsv, ankiFilename } from '../../../shared/anki';
 import {
   deleteQuizCard,
@@ -55,7 +56,7 @@ function downloadTextFile(filename: string, content: string, mimeType: string): 
 export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
   const sessionId = bundle.session.id;
   const cards = bundle.quiz;
-  const [generating, setGenerating] = useState(false);
+  const generating = useQuizGenerating(sessionId);
 
   const items = useMemo<QuizItem[]>(
     () =>
@@ -130,7 +131,7 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
 
   const handleGenerateMore = useCallback(async () => {
     if (generating) return;
-    setGenerating(true);
+    setQuizGenerating(sessionId, true);
     try {
       const created = await generateMoreQuiz(sessionId, GENERATE_BATCH);
       if (created.length === 0) {
@@ -146,7 +147,7 @@ export function QuizTab({ bundle, onGoToNotes, onReloadBundle }: QuizTabProps) {
         error instanceof Error ? error.message : 'Could not generate more questions.',
       );
     } finally {
-      setGenerating(false);
+      setQuizGenerating(sessionId, false);
     }
   }, [generating, onReloadBundle, sessionId]);
 
