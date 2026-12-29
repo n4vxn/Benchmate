@@ -237,35 +237,36 @@ export function App() {
           model: 'sarvam-105b',
           reasoning_effort: 'low',
           temperature: 0.3,
-          max_tokens: 320,
+          max_tokens: 1500,
           messages: [
             {
               role: 'system',
               content:
-                'You are Benchmate, a concise study assistant. Answer strictly using the provided lecture transcript in 1-3 short sentences and include relevant [MM:SS] citations.',
+                'You are Benchmate, a friendly, concise study assistant. Answer naturally using the lecture transcript when relevant (in 1-3 short sentences with [MM:SS] citations). If the user just says hi, greet them briefly and offer to explain the lecture.',
             },
             {
-              role: 'user',
-              content: `${DEMO_TRANSCRIPT_CONTEXT}\n\nQuestion: ${q}`,
+              role: 'system',
+              content: DEMO_TRANSCRIPT_CONTEXT,
             },
+            ...nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.text })),
           ],
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{ message?: { content?: string | null } }>;
       };
       const answer = data.choices?.[0]?.message?.content?.trim();
       if (!answer) throw new Error('Empty response');
       setChatMessages((prev) => [...prev, { role: 'assistant', text: answer }]);
     } catch {
-      const lower = q.toLowerCase();
-      const fallback = lower.includes('fault')
-        ? 'A page fault fires when a process accesses a virtual page not mapped in RAM, so the OS fetches it from disk and updates the page table [05:04].'
-        : lower.includes('table')
-          ? 'The page table translates every virtual address into its corresponding physical frame in RAM [04:59].'
-          : 'Based on this lecture, keeping the active working set inside RAM avoids excessive disk swapping and keeps execution fast [05:09].';
-      setChatMessages((prev) => [...prev, { role: 'assistant', text: fallback }]);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text: 'Could not reach Sarvam 105B right now. Please try again in a moment.',
+        },
+      ]);
     } finally {
       setChatThinking(false);
     }
