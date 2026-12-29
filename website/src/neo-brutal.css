@@ -141,32 +141,18 @@ header a img {
   }
 }
 
-/* Subtle Indian / Devanagari editorial touch above hero headline */
-#overview > div::before {
-  content: 'सुनो • समझो • सीखो';
-  display: inline-block;
-  margin-bottom: 18px;
-  padding: 5px 14px;
-  background: var(--nb-white);
-  color: var(--nb-ink);
-  border: 2.5px solid var(--nb-ink);
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow: var(--nb-shadow-xs);
-}
-
 /* Hero sticker accent — crisp dark ink badge popping against bright yellow */
 #overview h1 .italic {
   display: inline-block !important;
   color: var(--nb-ink) !important;
   background: var(--nb-terracotta);
-  border: 3px solid var(--nb-ink);
-  border-radius: 14px;
-  padding: 2px 18px 6px;
+  border: 2.5px solid var(--nb-ink);
+  border-radius: 12px;
+  padding: 3px 16px 6px;
   margin-top: 12px !important;
-  box-shadow: 6px 6px 0 var(--nb-ink);
+  font-size: clamp(24px, 4.4vw, 48px) !important;
+  line-height: 1.12 !important;
+  box-shadow: 5px 5px 0 var(--nb-ink);
   transform: rotate(-1.2deg);
 }
 

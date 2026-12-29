@@ -32,6 +32,11 @@ code, pre, kbd, samp {
   font-family: var(--font-sans);
 }
 
+a, a:hover, a:focus, a:active,
+button, button:hover, button:focus, button:active {
+  text-decoration: none !important;
+}
+
 /* transitions.dev: accordion */
 .bm-faq-item .t-acc-panel,
 .bm-summary-acc .t-acc-panel {

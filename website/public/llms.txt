@@ -1,8 +1,8 @@
 # Benchmate
 
-> Watch any lecture. Keep what clicks.
+> Listen along. Learn in your language.
 
-Benchmate is a Chrome extension (Manifest V3) with a full React workspace and a hosted browser simulation. It listens along live to YouTube and web lectures across 22 scheduled Indian languages and English (including code-mixed speech like Hinglish and Tanglish) and turns them into transcripts, slide OCR, structured Markdown notes, active-recall quizzes, Anki flashcards, a cross-lecture knowledge graph, grounded text and voice chat, and spoken audio recaps.
+Benchmate is a Chrome extension (Manifest V3) with a full React workspace and a hosted browser simulation. It listens along live to YouTube and web lectures across 22 scheduled Indian languages and English (including natural code-mixed speech) and turns them into transcripts, slide OCR, structured Markdown notes, active-recall quizzes, Anki flashcards, a cross-lecture knowledge graph, grounded text and voice chat, and spoken audio recaps.
 
 Built for the Sarvam Year-End Hackathon 2026 (Track: Learn a New Skill / Resolution 04).
 

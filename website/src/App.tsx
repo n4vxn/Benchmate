@@ -112,7 +112,7 @@ const LANGUAGES: Array<{ name: string; native?: string }> = [
 
 const MODELS = [
   { id: 'Saaras v4', label: 'Speech to text', desc: 'Live transcription and microphone questions in chat.' },
-  { id: 'Sarvam Prism', label: 'Moment filtering', desc: 'Removes ads and filler when writing your notes.' },
+  { id: 'Sarvam Prism', label: 'Filtering & routing', desc: 'Removes ads and filler, then picks the right format for your notes, audiobooks, and podcasts.' },
   { id: 'Sarvam 105B', label: 'Notes & synthesis', desc: 'Structured notes, concepts, quiz cards, chat answers, and recap scripts.' },
   { id: 'Mayura / Translate', label: 'Translation', desc: 'Translates notes across 22 Indian languages and English.' },
   { id: 'EmbeddingGemma 2', label: 'Embeddings', desc: 'Understands meaning across your lectures for fast semantic search.' },
@@ -129,7 +129,7 @@ const FAQ_ITEMS = [
     a: 'Yes. YouTube attaches automatically; any other video site attaches when you press Start.',
   },
   {
-    q: 'How does it handle Hinglish or Tanglish?',
+    q: 'How does it handle code-mixed speech?',
     a: 'Live transcription runs in code-mix mode via Saaras v4, keeping mixed Indian languages and English exactly as spoken.',
   },
   {
@@ -365,9 +365,9 @@ export function App() {
         <section id="overview" className="pt-10 pb-7 sm:pt-14 sm:pb-8 lg:pt-20 lg:pb-10">
           <div className="mx-auto max-w-[780px] px-4 text-center sm:px-6">
             <h1 className="font-serif text-[clamp(34px,9.2vw,66px)] leading-[1.06] font-medium tracking-[-0.03em] text-balance text-[#1c1b18]">
-              <TextReveal as="span" text="Watch any lecture." stagger={0.045} blur={4} className="block" />
-              <span className="mt-1 block font-serif font-normal italic text-[#d95f33]">
-                Keep what clicks.
+              <TextReveal as="span" text="Listen along." stagger={0.045} blur={4} className="block" />
+              <span className="mt-1 block font-serif font-normal italic text-[#3d8b63]">
+                Learn in your language.
               </span>
             </h1>
             <p className="mx-auto mt-4 max-w-[60ch] text-[15px] leading-[1.6] text-[#57534e] sm:mt-5 sm:text-[16.5px] sm:leading-[1.65]">
@@ -1380,7 +1380,7 @@ export function App() {
             </div>
             <div className="divide-y divide-[#e6e3dc] border-y border-[#e6e3dc]">
               {[
-                ['01', 'Listen live', 'Press Start on YouTube or any video site. Audio transcribes in the spoken language, including Hinglish and Tanglish.'],
+                ['01', 'Listen live', 'Press Start on YouTube or any video site. Audio transcribes in the spoken language, including natural code-mixed speech.'],
                 ['02', 'Notes on pause', 'Pause or finish to generate structured notes in your chosen language, with filler removed and timestamps preserved.'],
                 ['03', 'Connect & ask', 'Links concepts into a knowledge graph and indexes every lecture with EmbeddingGemma 2 so you can search by meaning or voice.'],
                 ['04', 'Revise by ear', 'Generate Anki cards, run active-recall quizzes, play a 2-voice podcast recap, or step through hands-free Audio Drill.'],
@@ -1509,7 +1509,7 @@ export function App() {
                 <p className="mt-3 max-w-[46ch] text-[14.5px] leading-[1.65] text-[#57534e] sm:mt-4 sm:text-[15.5px] sm:leading-[1.68]">
                   Play a spoken <strong className="font-semibold text-[#1c1b18]">Audio Note</strong>,
                   catch up with a short <strong className="font-semibold text-[#1c1b18]">2-voice recap</strong>{' '}
-                  (Aditya &amp; Ritu), or step through hands-free{' '}
+                  , or step through hands-free{' '}
                   <strong className="font-semibold text-[#1c1b18]">Audio Drill</strong> powered by
                   Bulbul v3.
                 </p>
@@ -1640,6 +1640,43 @@ export function App() {
         </section>
 
         {/* Models — Centered Heading */}
+        {/* Adaptive formats section (brief, non-technical) */}
+        <section id="adaptive" className="border-b border-[#e6e3dc] py-14 sm:py-20 lg:py-24">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+            <div className="max-w-[56ch]">
+              <p className="text-[11px] font-medium tracking-[0.08em] text-[#3d8b63] uppercase">
+                Adaptive by default
+              </p>
+              <h2 className="mt-2 font-serif text-[28px] leading-[1.12] font-medium tracking-[-0.02em] text-[#222522] sm:text-[36px]">
+                Notes that fit what you&apos;re watching
+              </h2>
+              <p className="mt-3 text-[15px] leading-[1.65] text-[#565c56]">
+                Whether it&apos;s a lecture, a recipe, or a podcast, Benchmate picks the right
+                layout for your notes and audio automatically.
+              </p>
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-2">
+              {[
+                'Science & Maths',
+                'Coding',
+                'Finance & Business',
+                'How-To & Recipes',
+                'Current Affairs & GK',
+                'Talks & Stories',
+                'Everything else',
+              ].map((label) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center rounded-full border border-[#d6dbd4] bg-white px-3.5 py-1.5 text-[13px] font-medium text-[#222522]"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section id="models" className="border-b border-[#e6e3dc] py-14 sm:py-20 lg:py-24">
           <div className="mx-auto max-w-[1040px] px-4 sm:px-6">
             <div className="mx-auto mb-8 max-w-[560px] text-center sm:mb-10">
