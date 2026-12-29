@@ -30,7 +30,9 @@ import { unwrapRawNoteJson } from '../../../adapters/sarvam/sarvam-note-synthesi
 import { deleteNoteVersion, updateNoteContent } from '../../../storage/repository';
 import {
   clearNoteRegenJob,
+  getSelectedNoteLanguage,
   markNoteRegenAwaiting,
+  setSelectedNoteLanguage,
   startNoteRegenJob,
   useNoteRegenJob,
 } from '../../lib/activeJobs';
@@ -262,19 +264,36 @@ export function NotesTab({
   const noteKey = `${bundle.note?.source ?? 'none'}:${bundle.note?.version ?? 'x'}:${bundle.note?.generatedAt ?? ''}`;
   const editKey = `${editableRecord?.id ?? 'none'}:${editableRecord?.userEditedMarkdown ?? ''}`;
 
-  // Language picker seed: the saved note's language, else the session's note
-  // language (previews have no saved note record), else English.
+  // Language picker seed: an active regeneration's language wins first, then
+  // any user-selected language draft for this session, then the saved note's
+  // language, else the session's note language, else English.
   const noteLanguageTarget = normalizeNoteLanguage(
     bundle.isPreviewNote
       ? bundle.session.noteLanguage
       : (bundle.savedNote?.language ?? bundle.session.noteLanguage),
   );
-  const [noteLanguage, setNoteLanguage] = useState<string>(() => noteLanguageTarget);
+  const [noteLanguage, setNoteLanguage] = useState<string>(
+    () => activeRegenJob?.noteLanguage ?? getSelectedNoteLanguage(sessionId) ?? noteLanguageTarget,
+  );
 
-  // Sync the picker when the session or the latest saved note changes.
+  // Sync the picker when the session or the latest saved note changes, without
+  // clobbering an in-flight regeneration language or an unsaved dropdown choice.
   useEffect(() => {
-    setNoteLanguage(noteLanguageTarget);
-  }, [sessionId, noteKey, noteLanguageTarget]);
+    if (activeRegenJob?.noteLanguage) {
+      setNoteLanguage(activeRegenJob.noteLanguage);
+      return;
+    }
+    const drafted = getSelectedNoteLanguage(sessionId);
+    setNoteLanguage(drafted ?? noteLanguageTarget);
+  }, [activeRegenJob?.noteLanguage, sessionId, noteKey, noteLanguageTarget]);
+
+  const handleNoteLanguageChange = useCallback(
+    (value: string) => {
+      setNoteLanguage(value);
+      setSelectedNoteLanguage(sessionId, value);
+    },
+    [sessionId],
+  );
 
   // Derived live regeneration state: persists in activeJobs across tab/session
   // switches and also reflects notes started from the extension side panel.
@@ -295,6 +314,7 @@ export function NotesTab({
       (noteKey !== awaitingRegen.prevNoteKey && Boolean(bundle.note));
     if (noteArrived) {
       clearNoteRegenJob(sessionId);
+      setSelectedNoteLanguage(sessionId, null);
       setSelectedNoteId(null);
       const latestVer = notes[0]?.version ?? bundle.note?.version;
       toast.success(
@@ -961,7 +981,7 @@ export function NotesTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Note options">
-          <Select value={noteLanguage} onValueChange={setNoteLanguage}>
+          <Select value={noteLanguage} onValueChange={handleNoteLanguageChange}>
             <SelectTrigger
               aria-label="Note language"
               title={`Note language: ${languageLabel(noteLanguage)} (used for regenerated notes)`}
@@ -1152,7 +1172,7 @@ export function NotesTab({
                 as="span"
                 className="text-[13px] font-semibold text-[var(--text-primary)]"
               >
-                Generating note in {languageLabel(noteLanguage)}…
+                Generating note in {languageLabel(activeRegenJob?.noteLanguage ?? noteLanguage)}…
               </TextShimmer>
               <TaskList
                 className="note-pipeline mt-2 gap-1"

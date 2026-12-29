@@ -22,9 +22,11 @@ import { Spinner } from '@/components/ui/spinner';
 import type { SessionBundle } from '../../data/types';
 import {
   addAudioTrack,
+  getSelectedVoiceLanguage,
   removeAudioTrack,
   setAudioLoading,
   setAudioShowScriptId,
+  setSelectedVoiceLanguage,
   useAudioSessionState,
 } from '../../lib/activeJobs';
 import { generateNarrationScript, generatePodcastRecap, generateSpeechTrack } from '../../lib/audio';
@@ -226,22 +228,37 @@ export function AudioTab({ bundle }: AudioTabProps) {
     return VOICE_LANGUAGES.some((l) => l.code === raw) ? raw : 'en-IN';
   }, [bundle.savedNote?.language, bundle.session.noteLanguage]);
 
-  const [voiceLang, setVoiceLang] = useState(defaultLang);
-  const { loading, noteTracks, podcastTracks, showScriptId } = useAudioSessionState(sessionId);
+  const { loading, loadingLang, noteTracks, podcastTracks, showScriptId } = useAudioSessionState(sessionId);
+  const [voiceLang, setVoiceLang] = useState<string>(
+    () => loadingLang ?? getSelectedVoiceLanguage(sessionId) ?? defaultLang,
+  );
   const justGeneratedIdRef = useRef<string | null>(null);
 
   const markdown = bundle.note?.markdown ?? '';
   const hasContent = markdown.trim().length > 0;
   const title = bundle.session.title || 'Lecture';
-  const langLabel = VOICE_LANGUAGES.find((l) => l.code === voiceLang)?.label ?? 'English';
+  const effectiveLang = loadingLang ?? voiceLang;
+  const langLabel = VOICE_LANGUAGES.find((l) => l.code === effectiveLang)?.label ?? 'English';
 
   useEffect(() => {
-    setVoiceLang(defaultLang);
-  }, [defaultLang]);
+    if (loadingLang) {
+      setVoiceLang(loadingLang);
+      return;
+    }
+    setVoiceLang(getSelectedVoiceLanguage(sessionId) ?? defaultLang);
+  }, [defaultLang, loadingLang, sessionId]);
+
+  const handleVoiceLangChange = useCallback(
+    (value: string) => {
+      setVoiceLang(value);
+      setSelectedVoiceLanguage(sessionId, value);
+    },
+    [sessionId],
+  );
 
   const handleGenerateNoteAudio = useCallback(async () => {
     if (!hasContent || loading) return;
-    setAudioLoading(sessionId, 'note');
+    setAudioLoading(sessionId, 'note', voiceLang);
     try {
       const introFn = AUDIO_NOTE_INTROS[voiceLang] ?? AUDIO_NOTE_INTROS['en-IN'];
       const intro = introFn(title);
@@ -264,7 +281,7 @@ export function AudioTab({ bundle }: AudioTabProps) {
 
   const handleGeneratePodcast = useCallback(async () => {
     if (!hasContent || loading) return;
-    setAudioLoading(sessionId, 'podcast');
+    setAudioLoading(sessionId, 'podcast', voiceLang);
     try {
       const next = await generatePodcastRecap(title, markdown, voiceLang);
       const id = `podcast-${Date.now()}`;
@@ -308,7 +325,7 @@ export function AudioTab({ bundle }: AudioTabProps) {
         <span className="font-serif text-[20px] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
           Audio
         </span>
-        <Select value={voiceLang} onValueChange={setVoiceLang}>
+        <Select value={voiceLang} onValueChange={handleVoiceLangChange}>
           <SelectTrigger
             aria-label="Voice language"
             className="h-8! w-[132px] rounded-full border-[var(--border-default)] bg-card px-3 text-[12.5px] text-[var(--text-primary)]"

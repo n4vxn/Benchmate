@@ -23,6 +23,7 @@ export interface AudioTrackItem {
 
 export interface AudioSessionState {
   loading: 'note' | 'podcast' | null;
+  loadingLang: string | null;
   startedAt: number | null;
   noteTracks: AudioTrackItem[];
   podcastTracks: AudioTrackItem[];
@@ -35,6 +36,7 @@ export interface SimpleJobState {
 
 const EMPTY_AUDIO_STATE: AudioSessionState = {
   loading: null,
+  loadingLang: null,
   startedAt: null,
   noteTracks: [],
   podcastTracks: [],
@@ -42,6 +44,8 @@ const EMPTY_AUDIO_STATE: AudioSessionState = {
 };
 
 const noteRegenJobs = new Map<string, NoteRegenJob>();
+const noteLanguageSelections = new Map<string, string>();
+const voiceLanguageSelections = new Map<string, string>();
 const audioStates = new Map<string, AudioSessionState>();
 const quizJobs = new Map<string, SimpleJobState>();
 const chatJobs = new Map<string, SimpleJobState>();
@@ -92,17 +96,48 @@ export function useNoteRegenJob(sessionId: string): NoteRegenJob | null {
   );
 }
 
+// --- Persisted language selections ---
+
+export function setSelectedNoteLanguage(sessionId: string, language: string | null): void {
+  if (language) {
+    noteLanguageSelections.set(sessionId, language);
+  } else {
+    noteLanguageSelections.delete(sessionId);
+  }
+}
+
+export function getSelectedNoteLanguage(sessionId: string): string | null {
+  return noteLanguageSelections.get(sessionId) ?? null;
+}
+
+export function setSelectedVoiceLanguage(sessionId: string, language: string | null): void {
+  if (language) {
+    voiceLanguageSelections.set(sessionId, language);
+  } else {
+    voiceLanguageSelections.delete(sessionId);
+  }
+}
+
+export function getSelectedVoiceLanguage(sessionId: string): string | null {
+  return voiceLanguageSelections.get(sessionId) ?? null;
+}
+
 // --- Audio & podcast generation + cached tracks ---
 
 function ensureAudioState(sessionId: string): AudioSessionState {
   return audioStates.get(sessionId) ?? EMPTY_AUDIO_STATE;
 }
 
-export function setAudioLoading(sessionId: string, mode: 'note' | 'podcast' | null): void {
+export function setAudioLoading(
+  sessionId: string,
+  mode: 'note' | 'podcast' | null,
+  loadingLang?: string | null,
+): void {
   const current = ensureAudioState(sessionId);
   audioStates.set(sessionId, {
     ...current,
     loading: mode,
+    loadingLang: mode ? (loadingLang ?? current.loadingLang ?? null) : null,
     startedAt: mode ? Date.now() : null,
   });
   emit();
