@@ -17,7 +17,7 @@ export interface NoteAudioControlsProps {
 
 /**
  * Wires the Notes tab "Listen" (Audio Note) and "Podcast" (2-voice study
- * dialogue) buttons to Sarvam Bulbul v3 + Sarvam-105B. Failures surface as
+ * dialogue) buttons to Sarvam Bulbul v4 Flash + Sarvam-105B. Failures surface as
  * explicit alerts instead of a synthesized placeholder voice.
  */
 export function NoteAudioControls({ title, markdown, languageCode, disabled }: NoteAudioControlsProps) {
@@ -77,7 +77,7 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
       disposeRef.current = track.dispose;
       setActiveMode('listen');
       setAudioUrl(track.url);
-      setProviderLabel('Bulbul v3');
+      setProviderLabel('Bulbul v4 Flash');
       setPlaying(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate audio note.', {
@@ -110,7 +110,7 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
       setPodcastTitle(result.title);
       setPodcastScript(result.script);
       setShowScript(true);
-      setProviderLabel('Sarvam 105B · Bulbul v3');
+      setProviderLabel('Sarvam 105B · Bulbul v4 Flash');
       setPlaying(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not generate podcast recap.', {
@@ -140,7 +140,7 @@ export function NoteAudioControls({ title, markdown, languageCode, disabled }: N
           disabled={disabled || loadingMode != null || !markdown.trim()}
           onClick={() => void handleListen()}
           aria-label="Listen to audio recap of this note"
-          title="Play a spoken recap of this note (Sarvam Bulbul v3)"
+          title="Play a spoken recap of this note (Sarvam Bulbul v4 Flash)"
           className="h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-[12px]"
         >
           {loadingMode === 'listen' ? (

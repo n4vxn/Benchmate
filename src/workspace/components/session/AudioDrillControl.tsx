@@ -16,7 +16,7 @@ type DrillPhase = 'question' | 'thinking' | 'answer';
 /**
  * Hands-free Audio Flashcard Drill:
  * Reads question → 3-second thinking pause → reads answer → next card.
- * Uses Sarvam Bulbul v3 and surfaces failures explicitly.
+ * Uses Sarvam Bulbul v4 Flash and surfaces failures explicitly.
  */
 export function AudioDrillControl({ items, languageCode = 'en-IN' }: AudioDrillControlProps) {
   const [active, setActive] = useState(false);

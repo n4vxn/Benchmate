@@ -1,7 +1,7 @@
 /**
  * Client-side audio helpers for Benchmate:
- * - Audio Notes (Sarvam Bulbul v3 TTS)
- * - 2-Voice Podcast Recap (Sarvam-105B dialogue + Bulbul v3 `aditya` & `ritu`)
+ * - Audio Notes (Sarvam Bulbul v4 Flash TTS)
+ * - 2-Voice Podcast Recap (Sarvam-105B dialogue + Bulbul v4 Flash voices)
  * - Audio Flashcard Drill (sequential Q → pause → A playback)
  * - Voice Q&A recording + Saaras v4 transcription
  */
@@ -26,7 +26,7 @@ import { loadSettings } from '../../shared/settings';
 
 export interface GeneratedAudioTrack {
   url: string;
-  provider: 'bulbul:v3';
+  provider: 'bulbul:v4-flash';
   languageCode: string;
   dispose: () => void;
 }
@@ -125,7 +125,7 @@ export async function generateNarrationScript(
 
 /**
  * Generates a playable audio track for a study note or chat message through
- * Sarvam Bulbul v3. Throws a readable error when the service is unavailable.
+ * Sarvam Bulbul v4 Flash. Throws a readable error when the service is unavailable.
  */
 export async function generateSpeechTrack(
   rawText: string,
@@ -143,7 +143,7 @@ export async function generateSpeechTrack(
   const url = URL.createObjectURL(result.blob);
   return {
     url,
-    provider: 'bulbul:v3',
+    provider: 'bulbul:v4-flash',
     languageCode: result.languageCode,
     dispose: () => URL.revokeObjectURL(url),
   };
@@ -151,7 +151,7 @@ export async function generateSpeechTrack(
 
 /**
  * Generates a 2-voice study podcast recap from a lecture note through
- * Sarvam-105B + Bulbul v3. Throws a readable error when the service is unavailable.
+ * Sarvam-105B + Bulbul v4 Flash. Throws a readable error when the service is unavailable.
  */
 export async function generatePodcastRecap(
   title: string,

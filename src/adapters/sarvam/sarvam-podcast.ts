@@ -1,5 +1,5 @@
 /**
- * Two-voice study podcast generator (Sarvam-105B script + Bulbul v3 voices).
+ * Two-voice study podcast generator (Sarvam-105B script + Bulbul v4 Flash voices).
  *
  * Turns a lecture note into a crisp 6-10 turn conversation between two hosts
  * (`shubh` as Tutor, `ritu` as Learner) and stitches their voices into one
@@ -28,6 +28,7 @@ import {
   SarvamTts,
   concatWavBuffers,
   resolveTtsLanguageCode,
+  resolveTtsSpeaker,
 } from './sarvam-tts';
 
 export interface PodcastTurn {
@@ -200,7 +201,7 @@ ${trimmedNotes}`;
     const synthesized = await mapWithConcurrency(turns, SARVAM_PODCAST_TTS_CONCURRENCY, (turn) =>
       this.tts.synthesize(turn.text, {
         languageCode: resolvedLang,
-        speaker: turn.voice,
+        speaker: resolveTtsSpeaker(languageCode, turn.speaker),
         pace: 1.02,
         sampleRate: SARVAM_TTS_SAMPLE_RATE,
       }),

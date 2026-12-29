@@ -62,7 +62,7 @@ Seven Sarvam AI models power the core pipeline:
 | **Sarvam 105B** | Writes structured notes, extracts concepts, generates quizzes and Anki cards, answers chat questions, and scripts the 2-voice podcast recap |
 | **Mayura / Sarvam Translate** | Translates notes across all 22 Indian languages and English |
 | **EmbeddingGemma 2** | Creates multilingual semantic embeddings (100+ languages) for lecture chat and cross-lecture search |
-| **Bulbul v3** | Powers Audio Notes, Audio Drill, read-aloud chat answers, and the 2-voice podcast recap (11 languages: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) |
+| **Bulbul v4 Flash** | Powers Audio Notes, Audio Drill, read-aloud chat answers, and the 2-voice podcast recap with native voices (11 languages: English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu) |
 
 **Stack:** Chrome Manifest V3, React 19, TypeScript, Tailwind CSS, Vite, shadcn/ui, Cloudflare Pages, Cloudflare Workers, and IndexedDB.
 
@@ -95,7 +95,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpack
 
 - **Track:** Learn a New Skill (Resolution 04)
 - **Live:** [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/)
-- **Sarvam models used:** Saaras v4, Sarvam Prism, Document AI, Sarvam 105B, Mayura / Sarvam Translate, EmbeddingGemma 2, and Bulbul v3
+- **Sarvam models used:** Saaras v4, Sarvam Prism, Document AI, Sarvam 105B, Mayura / Sarvam Translate, EmbeddingGemma 2, and Bulbul v4 Flash
 - **Day 1 (Dec 25, 2026):**
   - Connected all 6 Sarvam models live with real error handling
   - Fixed live Hindi and code-mixed transcription, structured Markdown notes, and 2-voice podcast generation

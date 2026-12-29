@@ -40,7 +40,7 @@ Students and self-learners watching lectures in Indian languages constantly paus
 - **Sarvam 105B** (`POST /v2/chat/completions`): Generates structured Markdown notes, concepts, quizzes, Anki cards, grounded chat answers, and 2-voice podcast scripts.
 - **Mayura / Sarvam Translate** (`POST /translate`): Translates notes across 22 Indian languages and English (Sarvam Translate) or 10 Indian languages and English (Mayura).
 - **EmbeddingGemma 2** (`POST /v2/embeddings`): Generates multilingual semantic embeddings for cross-lecture search and chat retrieval.
-- **Bulbul v3** (`POST /text-to-speech`): Powers Audio Notes, Audio Drill, read-aloud chat answers, and 2-voice podcast recaps across 10 Indian languages and English (11 total: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, and Indian English).
+- **Bulbul v4 Flash** (`POST /text-to-speech`): Powers Audio Notes, Audio Drill, read-aloud chat answers, and 2-voice podcast recaps across 10 Indian languages and English (11 total: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, and Indian English).
 
 ## Technical Stack
 

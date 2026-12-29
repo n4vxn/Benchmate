@@ -80,7 +80,7 @@ describe('SarvamEmbeddings (embeddinggemma-2)', () => {
   });
 });
 
-describe('SarvamTts (bulbul:v3)', () => {
+describe('SarvamTts (bulbul:v4-flash)', () => {
   it('strips markdown and splits long speech text cleanly', () => {
     expect(prepareTextForSpeech('## Overview\n**Bold** `code` [01:23]')).toBe('Overview Bold code');
     const long = `${'Sentence one explains the idea. '.repeat(20)}`;
@@ -101,12 +101,12 @@ describe('SarvamTts (bulbul:v3)', () => {
     expect(view.getUint32(40, true)).toBe(8);
   });
 
-  it('calls /text-to-speech with subscription key and bulbul:v3', async () => {
+  it('calls /text-to-speech with subscription key and bulbul:v4-flash', async () => {
     const wavB64 = bytesToBase64(makeFakeWav([1, 2, 3, 4]));
     const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      expect(body.model).toBe('bulbul:v3');
-      expect(body.speaker).toBe('shubh');
+      expect(body.model).toBe('bulbul:v4-flash');
+      expect(body.speaker).toBe('roopa_hi_narration');
       expect(body.target_language_code).toBe('hi-IN');
       expect(init?.headers).toMatchObject({
         'api-subscription-key': API_KEY,
@@ -129,8 +129,8 @@ describe('SarvamPodcastGenerator & SarvamChatResponder', () => {
     );
     expect(parsed.title).toBe('WiFi Recap');
     expect(parsed.turns).toHaveLength(2);
-    expect(parsed.turns[0]?.voice).toBe('aditya');
-    expect(parsed.turns[1]?.voice).toBe('ritu');
+    expect(parsed.turns[0]?.voice).toBe('shubh_en_narration');
+    expect(parsed.turns[1]?.voice).toBe('ritu_en_edtech');
 
   });
 

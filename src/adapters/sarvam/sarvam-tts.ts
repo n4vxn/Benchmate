@@ -1,9 +1,10 @@
 /**
- * Sarvam Bulbul v3 Text-to-Speech adapter (`POST /text-to-speech`).
+ * Sarvam Bulbul v4 Flash Text-to-Speech adapter (`POST /text-to-speech`).
  *
  * Converts study notes, chat replies, flashcards and podcast turns into
- * natural spoken Indian-language or English WAV audio. Automatically chunks
- * long inputs under the REST limit (2,500 chars) and stitches WAV buffers so
+ * natural spoken Indian-language or English WAV audio with native
+ * language-matched voices and code-switching support. Automatically chunks
+ * long inputs under the REST limit (2,400 chars) and stitches WAV buffers so
  * playback is one continuous track.
  */
 
@@ -18,19 +19,44 @@ import {
   type SarvamConfig,
 } from './config';
 
-export const SARVAM_TTS_MODEL = 'bulbul:v3';
+export const SARVAM_TTS_MODEL = 'bulbul:v4-flash';
 export const SARVAM_TTS_PATH = '/text-to-speech';
 export const SARVAM_TTS_MAX_CHARS = 2400;
 export const SARVAM_TTS_MAX_CONCURRENCY = 3;
 export const SARVAM_TTS_SAMPLE_RATE = 22050;
-export const SARVAM_TTS_DEFAULT_SPEAKER = 'shubh';
-export const SARVAM_TTS_COHOST_SPEAKER = 'ritu';
+export const SARVAM_TTS_DEFAULT_SPEAKER = 'shubh_en_audiobook';
+export const SARVAM_TTS_COHOST_SPEAKER = 'ritu_en_edtech';
+
+export const BULBUL_V4_VOICES_BY_LANG: Record<
+  string,
+  { narration: string; tutor: string; learner: string }
+> = {
+  'en-IN': { narration: 'shubh_en_audiobook', tutor: 'shubh_en_narration', learner: 'ritu_en_edtech' },
+  'hi-IN': { narration: 'roopa_hi_narration', tutor: 'aditya_hi_conversational', learner: 'ritu_hi_edtech' },
+  'bn-IN': { narration: 'roopa_bn_conversational', tutor: 'arnab_bn_conversation', learner: 'roopa_bn_conversational' },
+  'gu-IN': { narration: 'pooja_gu_conversational', tutor: 'bhavik_gu_conversation', learner: 'pooja_gu_conversational' },
+  'kn-IN': { narration: 'chaitra_kn_narration', tutor: 'chetan_kn_conversation', learner: 'chaitra_kn_narration' },
+  'ml-IN': { narration: 'anagha_ml_companion', tutor: 'midhun_ml_companion', learner: 'anagha_ml_companion' },
+  'mr-IN': { narration: 'mrunal_mr_narration', tutor: 'soham_mr_narration', learner: 'mrunal_mr_narration' },
+  'od-IN': { narration: 'debasish_or_narration', tutor: 'debasish_or_narration', learner: 'jyotirmayee_or_edtech' },
+  'pa-IN': { narration: 'harpreet_pa_narration', tutor: 'anand_pa_conversation', learner: 'harpreet_pa_narration' },
+  'ta-IN': { narration: 'meenakshi_ta_narration', tutor: 'gokul_ta_narration', learner: 'meenakshi_ta_narration' },
+  'te-IN': { narration: 'kavitha_te_narration', tutor: 'tarun_te_narration', learner: 'kavitha_te_narration' },
+};
+
+export function resolveTtsSpeaker(
+  languageCode?: string | null,
+  role: 'narration' | 'tutor' | 'learner' = 'narration',
+): string {
+  const resolved = resolveTtsLanguageCode(languageCode);
+  return BULBUL_V4_VOICES_BY_LANG[resolved]?.[role] ?? SARVAM_TTS_DEFAULT_SPEAKER;
+}
 
 export const BULBUL_V3_SPEAKERS = {
-  male: 'shubh',
-  female: 'ritu',
-  tutor: 'aditya',
-  learner: 'ritu',
+  male: 'shubh_en_audiobook',
+  female: 'ritu_en_edtech',
+  tutor: 'shubh_en_narration',
+  learner: 'ritu_en_edtech',
 } as const;
 
 export interface SarvamTtsOptions {
@@ -241,7 +267,8 @@ export class SarvamTts {
     }
 
     const languageCode = resolveTtsLanguageCode(options.languageCode);
-    const speaker = (options.speaker ?? SARVAM_TTS_DEFAULT_SPEAKER).trim() || SARVAM_TTS_DEFAULT_SPEAKER;
+    const defaultSpeaker = resolveTtsSpeaker(languageCode, 'narration');
+    const speaker = (options.speaker ?? defaultSpeaker).trim() || defaultSpeaker;
     const pace = typeof options.pace === 'number' && Number.isFinite(options.pace)
       ? Math.min(2, Math.max(0.5, options.pace))
       : 1.0;

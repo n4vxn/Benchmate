@@ -116,7 +116,7 @@ const MODELS = [
   { id: 'Sarvam 105B', label: 'Notes & synthesis', desc: 'Structured notes, concepts, quiz cards, chat answers, and recap scripts.' },
   { id: 'Mayura / Translate', label: 'Translation', desc: 'Translates notes across 22 Indian languages and English.' },
   { id: 'EmbeddingGemma 2', label: 'Embeddings', desc: 'Understands meaning across your lectures for fast semantic search.' },
-  { id: 'Bulbul v3', label: 'Voice playback', desc: 'Audio Notes, 2-voice podcast recaps, and hands-free Audio Drill.' },
+  { id: 'Bulbul v4 Flash', label: 'Voice playback', desc: 'Audio Notes, 2-voice podcast recaps, and hands-free Audio Drill.' },
 ];
 
 const FAQ_ITEMS = [
@@ -818,7 +818,7 @@ export function App() {
                               )}
                             </TabsContent>
 
-                            {/* Audio: Dedicated tab matching real AudioTab (all 11 real Bulbul v3 WAV clips, instant playback, version tree, CRUD) */}
+                            {/* Audio: Dedicated tab matching real AudioTab (all 11 real Bulbul v4 Flash WAV clips, instant playback, version tree, CRUD) */}
                             <TabsContent value="audio" className="m-0 space-y-3">
                               <audio
                                 ref={demoAudioRef}
@@ -1511,7 +1511,7 @@ export function App() {
                   catch up with a short <strong className="font-semibold text-[#1c1b18]">2-voice recap</strong>{' '}
                   , or step through hands-free{' '}
                   <strong className="font-semibold text-[#1c1b18]">Audio Drill</strong> powered by
-                  Bulbul v3.
+                  Bulbul v4 Flash.
                 </p>
               </div>
 
@@ -1544,7 +1544,7 @@ export function App() {
                 <p className="mt-3 text-[12px] leading-[1.55] text-[#78716c] sm:text-[12.5px]">
                   {drillRevealed
                     ? 'The OS spends more time swapping pages between RAM and disk than executing instructions.'
-                    : 'Short pause before Bulbul v3 reads the answer aloud.'}
+                    : 'Short pause before Bulbul v4 Flash reads the answer aloud.'}
                 </p>
               </div>
             </div>
