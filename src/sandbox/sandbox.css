@@ -1472,16 +1472,19 @@ body {
 .tb-drawer-body {
   flex: 1;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   overscroll-behavior: contain;
   background: var(--bg-app);
 }
 
-/* The real side panel root uses min-h-screen; inside the drawer that would
-   always overflow by the strip height. Keep it at 100% of the drawer body. */
+/* Keep the real side panel strictly bounded to the drawer body height so the
+   transcript scrolls internally and Stop & Save never moves off-screen. */
 .tb-drawer-body > div {
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
 }
 
 /* -------------------------------------------------------------------------- */

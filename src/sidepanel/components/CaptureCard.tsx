@@ -113,7 +113,6 @@ export function CaptureCard({
   const detectedLanguage = detectedLanguageCode ? languageLabel(detectedLanguageCode) : '';
 
   const [lines, setLines] = useState<TranscriptLine[]>([]);
-  const [transcriptExpanded, setTranscriptExpanded] = useState(false);
   const [transcriptRefreshTick, setTranscriptRefreshTick] = useState(0);
   const nextIdRef = useRef(1);
   const lastSessionRef = useRef<string | null>(null);
@@ -283,7 +282,7 @@ export function CaptureCard({
       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
       aria-label="Live session"
-      className="flex min-w-0 flex-1 flex-col gap-4"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden"
     >
       {/* Top row: Video time (top-left) + minimal live dot */}
       <div className="flex items-center justify-between gap-2">
@@ -337,17 +336,17 @@ export function CaptureCard({
               animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: reduce ? 0.14 : 0.24, ease: EASE }}
-              className="flex flex-1 flex-col justify-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-card p-3.5"
+              className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-card p-5 text-center"
               role="status"
               aria-label="Saving session"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center gap-2">
                 <Loader variant="dot-matrix" size={14} label="Saving" className="shrink-0 text-foreground" />
                 <TextShimmer duration={2.2} className="text-[12.5px] font-medium text-foreground">
                   Saving your session…
                 </TextShimmer>
               </div>
-              <div inert className="select-none">
+              <div inert className="w-full max-w-[230px] select-none text-left">
                 <TaskList tasks={SAVE_TASKS} size="sm" accent="var(--accent)" />
               </div>
             </motion.div>
@@ -365,19 +364,11 @@ export function CaptureCard({
                 <span className="truncate text-[11.5px] font-medium text-muted-foreground">
                   Transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
-                  {lines.length > 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setTranscriptExpanded((v) => !v)}
-                      className="cursor-pointer text-[11px] font-medium text-[var(--accent)] hover:underline"
-                    >
-                      {transcriptExpanded ? 'Show less' : `Read more (${lines.length})`}
-                    </button>
-                  ) : lines.length === 1 ? (
-                    <span className="text-[10.5px] text-muted-foreground tabular-nums">1</span>
-                  ) : null}
-                </div>
+                {lines.length > 0 ? (
+                  <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
+                    {lines.length}
+                  </span>
+                ) : null}
               </div>
 
               <div
@@ -386,18 +377,18 @@ export function CaptureCard({
                 className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pb-3"
                 style={{
                   maskImage:
-                    transcriptExpanded && lines.length > 4
-                      ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                    lines.length > 3
+                      ? 'linear-gradient(to bottom, transparent 0%, black 26px, black 100%)'
                       : undefined,
                   WebkitMaskImage:
-                    transcriptExpanded && lines.length > 4
-                      ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                    lines.length > 3
+                      ? 'linear-gradient(to bottom, transparent 0%, black 26px, black 100%)'
                       : undefined,
                 }}
               >
                 {lines.length > 0 ? (
                   <div className="mt-auto flex flex-col gap-2.5 pt-2">
-                    {(transcriptExpanded ? lines : lines.slice(-1)).map((line, index, arr) => {
+                    {lines.map((line, index, arr) => {
                       const isLatest = index === arr.length - 1;
                       return (
                         <motion.div

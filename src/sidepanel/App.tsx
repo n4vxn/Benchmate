@@ -73,8 +73,8 @@ export function App() {
   const panelTransition = { duration: reduce ? 0.14 : 0.28, ease: PANEL_EASE };
 
   return (
-    <div className="sp-panel flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-background text-foreground">
-      <main className="flex min-w-0 flex-1 flex-col p-4">
+    <div className="sp-panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background text-foreground">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4">
         <AnimatePresence mode="wait" initial={false}>
           {panelKey === 'loading' ? (
             <motion.div
@@ -84,7 +84,7 @@ export function App() {
               animate="center"
               exit="exit"
               transition={panelTransition}
-              className="flex min-w-0 flex-1 flex-col"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             >
               <PanelSkeleton />
             </motion.div>
@@ -113,7 +113,7 @@ export function App() {
               animate="center"
               exit="exit"
               transition={panelTransition}
-              className="flex min-w-0 flex-1 flex-col"
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             >
               <CaptureCard
                 tab={panel.tab}
