@@ -203,18 +203,18 @@ function MiniWaveformPlayer({ url, downloadName, autoPlay = false }: MiniWavefor
   );
 }
 
-const AUDIO_NOTE_INTROS: Record<string, (title: string) => string> = {
-  'en-IN': (t) => `Here is a quick audio summary of ${t}.`,
-  'hi-IN': (t) => `इस लेक्चर का त्वरित सारांश: ${t}।`,
-  'bn-IN': (t) => `এই লেকচারের সংক্ষিপ্ত সারসংক্ষেপ: ${t}।`,
-  'gu-IN': (t) => `આ લેક્ચરનો ટૂંકો સારાંશ: ${t}.`,
-  'kn-IN': (t) => `ಈ ಉಪನ್ಯಾಸದ ಸಂಕ್ಷಿಪ್ತ ಸಾರಾಂಶ: ${t}.`,
-  'ml-IN': (t) => `ഈ ലെക്ചറിന്റെ ചുരുക്കവിവരം: ${t}.`,
-  'mr-IN': (t) => `या लेक्चरचा थोडक्यात सारांश: ${t}.`,
-  'od-IN': (t) => `ଏହି ଲେକଚରର ସଂକ୍ଷିପ୍ତ ସାରାଂଶ: ${t}.`,
-  'pa-IN': (t) => `ਇਸ ਲੈਕਚਰ ਦਾ ਸੰਖੇਪ ਸਾਰ: ${t}।`,
-  'ta-IN': (t) => `இந்த விரிவுரையின் சுருக்கம்: ${t}.`,
-  'te-IN': (t) => `ఈ లెక్చర్ సంక్షిప్త సారాంశం: ${t}.`,
+const AUDIO_NOTE_INTROS: Record<string, () => string> = {
+  'en-IN': () => 'In this video, here is a quick recap of what matters most.',
+  'hi-IN': () => 'इस वीडियो में आइए मुख्य बातें समझते हैं।',
+  'bn-IN': () => 'এই ভিডিওতে চলুন মূল বিষয়গুলো জেনে নিই।',
+  'gu-IN': () => 'આ વીડિયોમાં ચાલો મુખ્ય બાબતો સમજીએ.',
+  'kn-IN': () => 'ಈ ವೀಡಿಯೊದಲ್ಲಿ ಮುಖ್ಯ ವಿಷಯಗಳನ್ನು ತಿಳಿಯೋಣ.',
+  'ml-IN': () => 'ഈ വീഡിയോയിലെ പ്രധാന കാര്യങ്ങൾ നോക്കാം.',
+  'mr-IN': () => 'या व्हिडिओमध्ये चला मुख्य मुद्दे समजून घेऊया.',
+  'od-IN': () => 'ଏହି ଭିଡିଓରେ ଆସନ୍ତୁ ମୁଖ୍ୟ ବିଷୟଗୁଡ଼ିକ ବୁଝିବା।',
+  'pa-IN': () => 'ਇਸ ਵੀਡੀਓ ਵਿੱਚ ਆਓ ਮੁੱਖ ਗੱਲਾਂ ਸਮਝੀਏ।',
+  'ta-IN': () => 'இந்த வீடியோவில் முக்கியமான கருத்துகளைப் பார்ப்போம்.',
+  'te-IN': () => 'ఈ వీడియోలో ముఖ్యమైన విషయాలు చూద్దాం.',
 };
 
 export interface AudioTabProps {
@@ -261,7 +261,7 @@ export function AudioTab({ bundle }: AudioTabProps) {
     setAudioLoading(sessionId, 'note', voiceLang);
     try {
       const introFn = AUDIO_NOTE_INTROS[voiceLang] ?? AUDIO_NOTE_INTROS['en-IN'];
-      const intro = introFn(title);
+      const intro = introFn();
       const speechInput = await generateNarrationScript(title, markdown, voiceLang, intro);
       const next = await generateSpeechTrack(speechInput, voiceLang);
       const id = `note-${Date.now()}`;
