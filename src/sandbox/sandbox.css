@@ -1396,10 +1396,10 @@ body {
 
 .tb-drawer {
   position: fixed;
-  top: 0;
+  top: var(--tb-top-h, 89px);
   right: 0;
   bottom: 0;
-  z-index: 45;
+  z-index: 55;
   display: flex;
   flex-direction: column;
   width: var(--tb-drawer-w);
