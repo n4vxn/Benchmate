@@ -113,6 +113,7 @@ export function CaptureCard({
   const detectedLanguage = detectedLanguageCode ? languageLabel(detectedLanguageCode) : '';
 
   const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [transcriptExpanded, setTranscriptExpanded] = useState(false);
   const [transcriptRefreshTick, setTranscriptRefreshTick] = useState(0);
   const nextIdRef = useRef(1);
   const lastSessionRef = useRef<string | null>(null);
@@ -326,116 +327,123 @@ export function CaptureCard({
         </Alert>
       ) : null}
 
-      {/* Live flowing transcript — fills remaining space; earlier lines glide upward smoothly */}
-      <AnimatePresence initial={false}>
-        {showTranscriptArea ? (
-          <motion.div
-            key="transcript-box"
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
-            transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card"
-            data-tour="live-transcript"
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pt-3 pb-2">
-              <span className="truncate text-[11.5px] font-medium text-muted-foreground">
-                Transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
-              </span>
-              {lines.length > 0 ? (
-                <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
-                  {lines.length}
-                </span>
-              ) : null}
-            </div>
-
-            <div
-              ref={feedRef}
-              onScroll={handleFeedScroll}
-              className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pb-3"
-              style={{
-                maskImage:
-                  lines.length > 4
-                    ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
-                    : undefined,
-                WebkitMaskImage:
-                  lines.length > 4
-                    ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
-                    : undefined,
-              }}
+      {/* Fixed middle slot: keeps Start/Stop button pinned in the exact same position. */}
+      <div className="flex min-h-[148px] min-w-0 flex-1 flex-col overflow-hidden">
+        <AnimatePresence mode="wait" initial={false}>
+          {isGenerating && !isListening ? (
+            <motion.div
+              key="generating"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: reduce ? 0.14 : 0.24, ease: EASE }}
+              className="flex flex-1 flex-col justify-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-card p-3.5"
+              role="status"
+              aria-label="Saving session"
             >
-              {lines.length > 0 ? (
-                <div className="mt-auto flex flex-col gap-2.5 pt-2">
-                  {lines.map((line, index) => {
-                    const isLatest = index === lines.length - 1;
-                    return (
-                      <motion.div
-                        key={line.id}
-                        layout={reduce ? false : 'position'}
-                        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, filter: 'blur(2px)' }}
-                        animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-                        transition={{ duration: reduce ? 0.12 : 0.28, ease: EASE }}
-                        className={
-                          isLatest
-                            ? 'flex gap-2.5 text-[13px] leading-[1.6] text-foreground'
-                            : 'flex gap-2.5 text-[12.5px] leading-[1.55] text-[var(--text-secondary)] transition-colors duration-300'
-                        }
-                      >
-                        {line.time ? (
-                          <span className="shrink-0 pt-0.5 text-[10.5px] font-medium text-muted-foreground tabular-nums">
-                            {line.time}
-                          </span>
-                        ) : null}
-                        {isLatest && isListening ? (
-                          <StreamingText
-                            text={line.text}
-                            active
-                            className="min-w-0 flex-1 gap-0 [&_p]:text-[13px] [&_p]:leading-[1.6] [&_p]:break-words"
-                          />
-                        ) : (
-                          <span className="min-w-0 flex-1 break-words">{line.text}</span>
-                        )}
-                      </motion.div>
-                    );
-                  })}
+              <div className="flex items-center gap-2">
+                <Loader variant="dot-matrix" size={14} label="Saving" className="shrink-0 text-foreground" />
+                <TextShimmer duration={2.2} className="text-[12.5px] font-medium text-foreground">
+                  Saving your session…
+                </TextShimmer>
+              </div>
+              <div inert className="select-none">
+                <TaskList tasks={SAVE_TASKS} size="sm" accent="var(--accent)" />
+              </div>
+            </motion.div>
+          ) : showTranscriptArea ? (
+            <motion.div
+              key="transcript-box"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, filter: 'blur(2px)' }}
+              transition={{ duration: reduce ? 0.14 : 0.28, ease: EASE }}
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-card"
+              data-tour="live-transcript"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 pt-3 pb-2">
+                <span className="truncate text-[11.5px] font-medium text-muted-foreground">
+                  Transcript{detectedLanguage ? ` · ${detectedLanguage}` : ''}
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {lines.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setTranscriptExpanded((v) => !v)}
+                      className="cursor-pointer text-[11px] font-medium text-[var(--accent)] hover:underline"
+                    >
+                      {transcriptExpanded ? 'Show less' : `Read more (${lines.length})`}
+                    </button>
+                  ) : lines.length === 1 ? (
+                    <span className="text-[10.5px] text-muted-foreground tabular-nums">1</span>
+                  ) : null}
                 </div>
-              ) : (
-                <div className="mt-auto pb-0.5">
-                  <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
-                    {attachedRuntime ? 'Listening for speech…' : 'Finishing transcript…'}
-                  </TextShimmer>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+              </div>
 
-      {/* Finishing state when Stop & Save is generating notes */}
-      <AnimatePresence initial={false}>
-        {isGenerating ? (
-          <motion.div
-            key="generating"
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(2px)' }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={{ duration: reduce ? 0.14 : 0.24, ease: EASE }}
-            className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-card p-3.5"
-            role="status"
-            aria-label="Saving session"
-          >
-            <div className="flex items-center gap-2">
-              <Loader variant="dot-matrix" size={14} label="Saving" className="shrink-0 text-foreground" />
-              <TextShimmer duration={2.2} className="text-[12.5px] font-medium text-foreground">
-                Saving your session…
-              </TextShimmer>
-            </div>
-            <div inert className="select-none">
-              <TaskList tasks={SAVE_TASKS} size="sm" accent="var(--accent)" />
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+              <div
+                ref={feedRef}
+                onScroll={handleFeedScroll}
+                className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pb-3"
+                style={{
+                  maskImage:
+                    transcriptExpanded && lines.length > 4
+                      ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                      : undefined,
+                  WebkitMaskImage:
+                    transcriptExpanded && lines.length > 4
+                      ? 'linear-gradient(to bottom, transparent 0%, black 22px, black 100%)'
+                      : undefined,
+                }}
+              >
+                {lines.length > 0 ? (
+                  <div className="mt-auto flex flex-col gap-2.5 pt-2">
+                    {(transcriptExpanded ? lines : lines.slice(-1)).map((line, index, arr) => {
+                      const isLatest = index === arr.length - 1;
+                      return (
+                        <motion.div
+                          key={line.id}
+                          layout={reduce ? false : 'position'}
+                          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, filter: 'blur(2px)' }}
+                          animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
+                          transition={{ duration: reduce ? 0.12 : 0.28, ease: EASE }}
+                          className={
+                            isLatest
+                              ? 'flex gap-2.5 text-[13px] leading-[1.6] text-foreground'
+                              : 'flex gap-2.5 text-[12.5px] leading-[1.55] text-[var(--text-secondary)] transition-colors duration-300'
+                          }
+                        >
+                          {line.time ? (
+                            <span className="shrink-0 pt-0.5 text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                              {line.time}
+                            </span>
+                          ) : null}
+                          {isLatest && isListening ? (
+                            <StreamingText
+                              text={line.text}
+                              active
+                              className="min-w-0 flex-1 gap-0 [&_p]:text-[13px] [&_p]:leading-[1.6] [&_p]:break-words"
+                            />
+                          ) : (
+                            <span className="min-w-0 flex-1 break-words">{line.text}</span>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-auto pb-0.5">
+                    <TextShimmer duration={2.2} className="text-[12.5px] text-muted-foreground">
+                      {attachedRuntime ? 'Listening for speech…' : 'Finishing transcript…'}
+                    </TextShimmer>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          ) : (
+            <div key="empty-slot" className="flex-1" aria-hidden="true" />
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Error feedback (never swallow real errors) */}
       {lastError ? (
