@@ -21,7 +21,16 @@ Watch the [Benchmate demo video](https://drive.google.com/file/d/121LHjAjr_xd20Z
 
 ## Problem
 
-Students and self-learners who watch lectures in Indian languages constantly have to pause every few seconds to take notes. Most existing note tools break the moment a teacher switches between Hindi, Tamil, Malayalam, or Kannada and English mid-sentence, leaving learners either switching back to English or writing everything manually.
+Students and self-learners who watch lectures in Indian languages constantly have to pause every few seconds to take notes. Most existing note tools break the moment a speaker switches between an Indian language and English mid-sentence, or dump the same rigid summary format on every video whether it is a physics derivation, a coding walkthrough, a finance lesson, or a casual tutorial.
+
+## What makes Benchmate different
+
+Benchmate is built specifically for how people actually learn from video:
+
+- **Works while you watch:** Listens directly from the browser tab in real time, so you do not have to copy links, download videos, or keep pausing to write notes.
+- **Built for multilingual and code-mixed speech:** Transcribes spoken audio across English and all 22 scheduled Indian languages even when the speaker switches languages mid-sentence, and lets you generate notes in any language you prefer.
+- **Adapts to the type of video:** Instead of forcing one rigid template on everything, Benchmate understands what kind of video you are watching and picks the right note, audiobook, and podcast layout automatically.
+- **Turns passive watching into active learning:** Every session becomes editable notes with timestamp references, slide and whiteboard text extracted from video frames, quizzes, Anki flashcards, spoken audio recaps, and a searchable knowledge graph linked to your other lectures.
 
 ## Highlights
 
@@ -48,7 +57,7 @@ Seven Sarvam AI models power the core pipeline:
 | Sarvam Model | Role in Benchmate |
 | --- | --- |
 | **Saaras v4** | Live lecture transcription (including code-mixed speech) and voice questions in chat |
-| **Sarvam Prism** | Filters out filler and ads and routes each video to the best note, audio, and podcast layout |
+| **Sarvam Prism** | Filters out filler and ads, then understands what kind of video you are watching and selects the best preset from a curated set of prompts (such as STEM/exam, coding/tech, finance, how-to, current affairs, talks, or general) so the generated notes, audiobook, and podcast match the content naturally |
 | **Document AI** | Extracts slide and whiteboard text from captured video frames into your notes |
 | **Sarvam 105B** | Writes structured notes, extracts concepts, generates quizzes and Anki cards, answers chat questions, and scripts the 2-voice podcast recap |
 | **Mayura / Sarvam Translate** | Translates notes across all 22 Indian languages and English |
@@ -59,16 +68,28 @@ Seven Sarvam AI models power the core pipeline:
 
 ## Getting started
 
-Try Benchmate directly in your browser or grab the extension from [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/).
+You can try Benchmate right in your browser without installing anything at [benchmate-egb.pages.dev/sandbox](https://benchmate-egb.pages.dev/sandbox).
 
-To build from source (Node.js 20+, npm, Chrome 116+):
+### Install the Chrome extension
+
+Benchmate is **not uploaded to the Chrome Web Store yet**, so you need to load it manually in Chrome (Chrome 116+):
+
+1. Download the latest extension ZIP: [benchmate-extension.zip](https://benchmate-egb.pages.dev/benchmate-extension.zip)
+2. Unzip the downloaded file to a folder on your computer.
+3. Open `chrome://extensions` in Chrome.
+4. Turn on **Developer mode** using the toggle in the top-right corner.
+5. Click **Load unpacked** and select the unzipped folder.
+
+### Build from source
+
+Requires Node.js 20+, npm, and Chrome 116+:
 
 ```bash
 npm install
 npm run build
 ```
 
-Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select `dist/`.
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select `dist/`.
 
 ## Hackathon status
 
