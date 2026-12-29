@@ -417,8 +417,8 @@ export function App() {
                 muted
                 playsInline
                 preload="auto"
-                className="block w-full bg-[#0f0f0f]"
-                style={{ aspectRatio: '1920 / 1036' }}
+                className="block w-full bg-[#0f0f0f] object-cover"
+                style={{ aspectRatio: '16 / 9' }}
               />
             </div>
           </div>
