@@ -12,7 +12,7 @@ Built for the Sarvam Year-End Hackathon 2026 (Track: Learn a New Skill / Resolut
 - Browser simulation (no extension install needed): https://benchmate-egb.pages.dev/sandbox
 - Workspace UI: https://benchmate-egb.pages.dev/workspace
 - Extension ZIP download: https://benchmate-egb.pages.dev/benchmate-extension.zip
-- Demo video: https://drive.google.com/file/d/1aTqRYbaM4FGyG8C4j3vy02J5LLWFNMt_/view?usp=sharing
+- Demo video: https://drive.google.com/file/d/121LHjAjr_xd20ZvVBO0TG5ETQOfNY38x/view?usp=sharing
 - Source repository: https://github.com/n4vxn/Benchmate
 
 ## Problem Solved

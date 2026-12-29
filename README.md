@@ -4,7 +4,7 @@
 
 <h1 align="center">Benchmate</h1>
 
-<p align="center">Watch any lecture. Keep what clicks.</p>
+<p align="center">Listen along. Learn in your language.</p>
 
 <p align="center">
   <a href="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml"><img src="https://github.com/n4vxn/Benchmate/actions/workflows/deploy.yml/badge.svg?style=flat-square" alt="Deploy status" /></a>
@@ -17,7 +17,7 @@ Try it at [benchmate-egb.pages.dev](https://benchmate-egb.pages.dev/).
 
 ## Demo
 
-Watch the [Benchmate demo video](https://drive.google.com/file/d/1aTqRYbaM4FGyG8C4j3vy02J5LLWFNMt_/view?usp=sharing).
+Watch the [Benchmate demo video](https://drive.google.com/file/d/121LHjAjr_xd20ZvVBO0TG5ETQOfNY38x/view?usp=sharing).
 
 ## Problem
 
@@ -36,7 +36,7 @@ Students and self-learners who watch lectures in Indian languages constantly hav
 ## How it works
 
 1. Open a lecture on YouTube or any web video player and press **Start Listening** in the side panel.
-2. Benchmate transcribes live in the spoken language, with earlier lines expandable anytime via **Read more**.
+2. Benchmate transcribes live in the spoken language in a fixed, scrollable feed with the latest line at the bottom.
 3. Capture key frames as you watch if something important appears on screen.
 4. Click **Stop & Save** when you finish. Benchmate writes structured notes in your chosen language and generates quizzes, Anki cards, concept links, and search embeddings.
 5. Open the Workspace to review notes, explore connected lectures, ask questions by text or voice, play a 2-voice podcast recap, or run hands-free Audio Drill.
@@ -48,7 +48,7 @@ Seven Sarvam AI models power the core pipeline:
 | Sarvam Model | Role in Benchmate |
 | --- | --- |
 | **Saaras v4** | Live lecture transcription (including code-mixed speech) and voice questions in chat |
-| **Sarvam Prism** | Filters out filler and ads so only useful moments reach the notes |
+| **Sarvam Prism** | Filters out filler and ads and routes each video to the best note, audio, and podcast layout |
 | **Document AI** | Extracts slide and whiteboard text from captured video frames into your notes |
 | **Sarvam 105B** | Writes structured notes, extracts concepts, generates quizzes and Anki cards, answers chat questions, and scripts the 2-voice podcast recap |
 | **Mayura / Sarvam Translate** | Translates notes across all 22 Indian languages and English |
@@ -93,3 +93,11 @@ Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, 
   - Rebuilt the session view with a wider unified Notes sheet, a Resume button, locked icon sidebar, and minimal Graph view
   - Replaced the chat loading orb with a dot-matrix loader and decluttered the chat and source header
   - Added the 57s narrated demo video and a fast silent hero video on the landing page (plays when 70%+ visible)
+- **Day 4 (Dec 28-29, 2026):**
+  - Switched the workspace and side panel to a calm Sage & Oat theme with transparent Benchmate icons
+  - Added Prompt System v2 using Sarvam Prism to pick the best note, audiobook, and podcast layout per video type
+  - Replaced sandbox demo clips with real 60s Hindi and Malayalam lectures
+  - Updated the landing page with interactive previews across 23 note languages, 11 voice languages, and live chat
+  - Persisted background generation jobs and selected languages across workspace tab switches
+  - Locked the side panel transcript box height with internal scrolling and centered saving progress
+  - Updated the narrated demo video and landing page hero video with the latest UI
